@@ -44,9 +44,13 @@ if [ ! -d "$ANDROID_HOME/cmdline-tools/latest" ]; then
 fi
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
 # `yes |` is the standard CI pattern; Google documents only the interactive form.
+# pipefail must be off for these: `yes` always dies of SIGPIPE (141) when
+# sdkmanager exits, which pipefail would treat as failure even on success.
+set +o pipefail
 yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses > /dev/null
-sdkmanager --sdk_root="$ANDROID_HOME" \
+yes | sdkmanager --sdk_root="$ANDROID_HOME" \
   "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;36.0.0"
+set -o pipefail
 
 # --- Node.js LTS via NodeSource (https://github.com/nodesource/distributions)
 # System-wide install chosen over nodejs.org's nvm recommendation: nvm only
