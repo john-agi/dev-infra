@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Workspace bootstrap for gcp-dev template. Runs as the workspace user
+# (passwordless sudo) on every start; the marker below makes it a no-op
+# after the first successful run since the root disk persists.
+# Install commands follow each tool's official docs (verified 2026-07-21);
+# sources are noted inline.
+set -euo pipefail
+
+BOOTSTRAP_VERSION=1
+MARKER="$HOME/.bootstrap-done"
+if [ -f "$MARKER" ] && [ "$(cat "$MARKER")" = "$BOOTSTRAP_VERSION" ]; then
+  echo "bootstrap v$BOOTSTRAP_VERSION already done; skipping"
+  exit 0
+fi
+
+export DEBIAN_FRONTEND=noninteractive
+
+# --- Base packages -----------------------------------------------------------
+sudo apt-get update -y
+sudo apt-get install -y build-essential unzip zip tmux ripgrep jq git \
+  ca-certificates curl wget gpg apt-transport-https pkg-config
+
+# --- Temurin JDK 21 (https://adoptium.net/installation/linux/) ---------------
+wget -qO - https://packages.adoptium.net/artifactory/api/gpg/key/public \
+  | gpg --dearmor | sudo tee /etc/apt/trusted.gpg.d/adoptium.gpg > /dev/null
+echo "deb https://packages.adoptium.net/artifactory/deb $(awk -F= '/^VERSION_CODENAME/{print$2}' /etc/os-release) main" \
+  | sudo tee /etc/apt/sources.list.d/adoptium.list
+sudo apt-get update -y
+sudo apt-get install -y temurin-21-jdk
+
+# --- Android SDK cmdline-tools (https://developer.android.com/studio) --------
+# Layout must be cmdline-tools/latest/ or sdkmanager misbehaves (per docs).
+ANDROID_HOME="$HOME/android-sdk"
+if [ ! -d "$ANDROID_HOME/cmdline-tools/latest" ]; then
+  mkdir -p "$ANDROID_HOME/cmdline-tools"
+  cd "$ANDROID_HOME/cmdline-tools"
+  curl -fsSL -o cmdline-tools.zip \
+    https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip
+  echo "4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  cmdline-tools.zip" | sha256sum -c -
+  unzip -q cmdline-tools.zip
+  mv cmdline-tools latest
+  rm cmdline-tools.zip
+  cd "$HOME"
+fi
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+# `yes |` is the standard CI pattern; Google documents only the interactive form.
+yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses > /dev/null
+sdkmanager --sdk_root="$ANDROID_HOME" \
+  "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;36.0.0"
+
+# --- Node.js LTS via NodeSource (https://github.com/nodesource/distributions)
+# System-wide install chosen over nodejs.org's nvm recommendation: nvm only
+# exists in shells that source nvm.sh, which breaks non-interactive agents.
+curl -fsSL https://deb.nodesource.com/setup_24.x -o /tmp/nodesource_setup.sh
+sudo -E bash /tmp/nodesource_setup.sh
+sudo apt-get install -y nodejs
+rm -f /tmp/nodesource_setup.sh
+
+# --- uv (https://docs.astral.sh/uv/getting-started/installation/) ------------
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# --- Rust (https://www.rust-lang.org/tools/install) ---------------------------
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+
+# --- Docker Engine (https://docs.docker.com/engine/install/ubuntu/) ----------
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources > /dev/null <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt-get update -y
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo groupadd -f docker
+sudo usermod -aG docker "$USER"
+
+# --- KVM access for the Android emulator --------------------------------------
+sudo usermod -aG kvm "$USER"
+
+# --- Claude Code (https://code.claude.com/docs/en/setup) ----------------------
+curl -fsSL https://claude.ai/install.sh | bash
+
+# --- OpenAI Codex CLI (https://developers.openai.com/codex/cli) ---------------
+curl -fsSL https://chatgpt.com/codex/install.sh | sh
+
+# --- Tailscale package, join deferred (https://tailscale.com/download/linux) --
+curl -fsSL https://tailscale.com/install.sh | sh
+
+# --- Persist env for interactive shells ---------------------------------------
+if ! grep -q ANDROID_HOME "$HOME/.bashrc"; then
+  cat >> "$HOME/.bashrc" <<'EOF'
+
+# dev-infra bootstrap
+export ANDROID_HOME="$HOME/android-sdk"
+export PATH="$HOME/.local/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+EOF
+fi
+
+echo "$BOOTSTRAP_VERSION" > "$MARKER"
+echo "bootstrap v$BOOTSTRAP_VERSION complete"
