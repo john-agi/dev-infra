@@ -156,6 +156,9 @@ module "git-config" {
   source   = "registry.coder.com/coder/git-config/coder"
   version  = "1.0.34"
   agent_id = coder_agent.main.id
+  # Identity comes from the Coder (GitHub) profile; no create-time prompts.
+  allow_username_change = false
+  allow_email_change    = false
 }
 
 module "onepassword" {
