@@ -49,7 +49,8 @@ export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
 set +o pipefail
 yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses > /dev/null
 yes | sdkmanager --sdk_root="$ANDROID_HOME" \
-  "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;36.0.0"
+  "platform-tools" "platforms;android-35" "platforms;android-36" \
+  "platforms;android-37.0" "build-tools;36.0.0"
 set -o pipefail
 
 # --- Node.js LTS via NodeSource (https://github.com/nodesource/distributions)
