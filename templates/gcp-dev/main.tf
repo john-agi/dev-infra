@@ -169,29 +169,19 @@ module "onepassword" {
   service_account_token = var.op_token
 }
 
-# --- Enabled once GitHub external auth (GitHub App) is configured ---
-# These clone private agi-inc repos and need Coder's GitHub credential
-# injection; without external auth they fail on every boot.
-#
-# module "git-clone" {
-#   for_each = toset([
-#     "mobile", "mobile-vw", "mobile-research", "mobile-local",
-#     "agi-backend-rust", "eval-core",
-#   ])
-#   source   = "registry.coder.com/coder/git-clone/coder"
-#   version  = "2.0.2"
-#   agent_id = coder_agent.main.id
-#   url      = "https://github.com/agi-inc/${each.key}"
-#   base_dir = "/home/${local.linux_user}/dev"
-# }
-#
-# module "github-upload-public-key" {
-#   count            = data.coder_workspace.me.start_count
-#   source           = "registry.coder.com/coder/github-upload-public-key/coder"
-#   version          = "1.0.32"
-#   agent_id         = coder_agent.main.id
-#   external_auth_id = "primary-github"
-# }
+# Clones use Coder's GitHub external auth (Coder App installed on agi-inc);
+# repos that already exist locally are left untouched.
+module "git-clone" {
+  for_each = toset([
+    "mobile", "mobile-vw", "mobile-research", "mobile-local",
+    "agi-backend-rust", "eval-core",
+  ])
+  source   = "registry.coder.com/coder/git-clone/coder"
+  version  = "2.0.2"
+  agent_id = coder_agent.main.id
+  url      = "https://github.com/agi-inc/${each.key}"
+  base_dir = "/home/${local.linux_user}/dev"
+}
 
 resource "google_compute_instance" "dev" {
   zone         = local.zone
