@@ -124,14 +124,6 @@ module "code-server" {
   order    = 1
 }
 
-module "vscode-desktop" {
-  count    = data.coder_workspace.me.start_count
-  source   = "registry.coder.com/coder/vscode-desktop/coder"
-  version  = "1.2.1"
-  agent_id = coder_agent.main.id
-  order    = 2
-}
-
 module "cursor" {
   count    = data.coder_workspace.me.start_count
   source   = "registry.coder.com/coder/cursor/coder"
