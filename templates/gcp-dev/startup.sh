@@ -38,16 +38,19 @@ cat > "$HOME/bin/keepalive" <<'KEEPALIVE'
 # reclaims the machine. Composable: keepalive slackme ./gradlew build
 set -uo pipefail
 WS="${CODER_WORKSPACE_NAME:-dev}"
+# Bumper must be fully detached from the session's tty (else its sleep child
+# holds stdout open and hangs non-interactive SSH), and the trap must kill
+# its children too, not just the subshell.
 (
   while true; do
     CODER_SESSION_TOKEN=$(op read "op://workspace-env/coder-keepalive/token" 2>/dev/null) \
       coder --url "${CODER_AGENT_URL:-https://coder-server.tail7b2361.ts.net}" \
-      schedule extend "$WS" 2h >/dev/null 2>&1 || true
+      schedule extend "$WS" 2h || true
     sleep 1800
   done
-) &
+) >/dev/null 2>&1 </dev/null &
 BUMPER=$!
-trap 'kill "$BUMPER" 2>/dev/null' EXIT
+trap 'pkill -P "$BUMPER" 2>/dev/null; kill "$BUMPER" 2>/dev/null' EXIT
 "$@"
 KEEPALIVE
 chmod +x "$HOME/bin/keepalive"
