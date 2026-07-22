@@ -6,6 +6,30 @@
 # sources are noted inline.
 set -euo pipefail
 
+# --- Always-run section: cheap, executes on every boot (before marker gate) --
+mkdir -p "$HOME/bin"
+cat > "$HOME/bin/slackme" <<'SLACKME'
+#!/usr/bin/env bash
+# Run a command, then DM the result via the Command Notify Slack app.
+# Usage: slackme <command> [args...]
+set -uo pipefail
+start=$(date +%s)
+"$@"
+code=$?
+dur=$(( $(date +%s) - start ))
+if [ "$code" -eq 0 ]; then icon="✅"; else icon="❌"; fi
+text="$icon \`$*\` finished in ${dur}s (exit $code) on $(hostname)"
+TOKEN=$(op read "op://workspace-env/slack-notify/token" 2>/dev/null)
+USERID=$(op read "op://workspace-env/slack-notify/member_id" 2>/dev/null)
+if [ -n "$TOKEN" ] && [ -n "$USERID" ]; then
+  curl -s -X POST https://slack.com/api/chat.postMessage \
+    -H "Authorization: Bearer $TOKEN" -H "Content-type: application/json" \
+    -d "{\"channel\":\"$USERID\",\"text\":\"$text\"}" > /dev/null
+fi
+exit $code
+SLACKME
+chmod +x "$HOME/bin/slackme"
+
 BOOTSTRAP_VERSION=1
 MARKER="$HOME/.bootstrap-done"
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER")" = "$BOOTSTRAP_VERSION" ]; then
