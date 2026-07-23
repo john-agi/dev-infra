@@ -69,6 +69,22 @@ sudo apt-get update -y
 sudo apt-get install -y build-essential unzip zip tmux ripgrep jq git \
   ca-certificates curl wget gpg apt-transport-https pkg-config
 
+# --- GitHub CLI (https://github.com/cli/cli/blob/trunk/docs/install_linux.md) -
+sudo mkdir -p -m 755 /etc/apt/keyrings
+GH_KEYRING_TMP=$(mktemp)
+trap 'rm -f "$GH_KEYRING_TMP"' EXIT
+wget -nv -O "$GH_KEYRING_TMP" \
+  https://cli.github.com/packages/githubcli-archive-keyring.gpg
+sudo install -m 0644 "$GH_KEYRING_TMP" \
+  /etc/apt/keyrings/githubcli-archive-keyring.gpg
+rm -f "$GH_KEYRING_TMP"
+trap - EXIT
+sudo mkdir -p -m 755 /etc/apt/sources.list.d
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+  | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+sudo apt-get update -y
+sudo apt-get install -y gh
+
 # --- Temurin JDK 21 (https://adoptium.net/installation/linux/) ---------------
 wget -qO - https://packages.adoptium.net/artifactory/api/gpg/key/public \
   | gpg --dearmor | sudo tee /etc/apt/trusted.gpg.d/adoptium.gpg > /dev/null
