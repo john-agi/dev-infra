@@ -55,7 +55,7 @@ trap 'pkill -P "$BUMPER" 2>/dev/null; kill "$BUMPER" 2>/dev/null' EXIT
 KEEPALIVE
 chmod +x "$HOME/bin/keepalive"
 
-BOOTSTRAP_VERSION=1
+BOOTSTRAP_VERSION=2
 MARKER="$HOME/.bootstrap-done"
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER")" = "$BOOTSTRAP_VERSION" ]; then
   echo "bootstrap v$BOOTSTRAP_VERSION already done; skipping"
@@ -125,6 +125,11 @@ curl -fsSL https://deb.nodesource.com/setup_24.x -o /tmp/nodesource_setup.sh
 sudo -E bash /tmp/nodesource_setup.sh
 sudo apt-get install -y nodejs
 rm -f /tmp/nodesource_setup.sh
+
+# --- Neon CLI (https://neon.com/docs/cli/install) -----------------------------
+# npm method; requires Node.js >= 20.19.0, satisfied by the NodeSource install
+# above. sudo because the NodeSource node installs global packages system-wide.
+sudo npm i -g neon
 
 # --- uv (https://docs.astral.sh/uv/getting-started/installation/) ------------
 curl -LsSf https://astral.sh/uv/install.sh | sh
