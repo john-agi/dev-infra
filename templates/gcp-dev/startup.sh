@@ -55,7 +55,7 @@ trap 'pkill -P "$BUMPER" 2>/dev/null; kill "$BUMPER" 2>/dev/null' EXIT
 KEEPALIVE
 chmod +x "$HOME/bin/keepalive"
 
-BOOTSTRAP_VERSION=2
+BOOTSTRAP_VERSION=3
 MARKER="$HOME/.bootstrap-done"
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER")" = "$BOOTSTRAP_VERSION" ]; then
   echo "bootstrap v$BOOTSTRAP_VERSION already done; skipping"
@@ -162,6 +162,16 @@ curl -fsSL https://claude.ai/install.sh | bash
 
 # --- OpenAI Codex CLI (https://developers.openai.com/codex/cli) ---------------
 curl -fsSL https://chatgpt.com/codex/install.sh | sh
+
+# --- Codex sandbox prerequisites (https://learn.chatgpt.com/docs/sandboxing) --
+# Ubuntu 24.04 restricts unprivileged user namespaces via AppArmor, so Codex's
+# bwrap sandbox needs the bwrap-userns-restrict profile loaded; the docs'
+# sysctl fallback (disabling the restriction globally) is deliberately avoided.
+sudo apt-get install -y bubblewrap apparmor-profiles apparmor-utils
+sudo install -m 0644 \
+  /usr/share/apparmor/extra-profiles/bwrap-userns-restrict \
+  /etc/apparmor.d/bwrap-userns-restrict
+sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
 
 # --- Tailscale package, join deferred (https://tailscale.com/download/linux) --
 curl -fsSL https://tailscale.com/install.sh | sh
