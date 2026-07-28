@@ -55,7 +55,7 @@ trap 'pkill -P "$BUMPER" 2>/dev/null; kill "$BUMPER" 2>/dev/null' EXIT
 KEEPALIVE
 chmod +x "$HOME/bin/keepalive"
 
-BOOTSTRAP_VERSION=3
+BOOTSTRAP_VERSION=4
 MARKER="$HOME/.bootstrap-done"
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER")" = "$BOOTSTRAP_VERSION" ]; then
   echo "bootstrap v$BOOTSTRAP_VERSION already done; skipping"
@@ -84,6 +84,17 @@ echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubc
   | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
 sudo apt-get update -y
 sudo apt-get install -y gh
+
+# --- Google Cloud CLI (https://docs.cloud.google.com/sdk/docs/install-sdk#deb)
+# Plain `tee` (not -a) so re-runs don't duplicate the repo entry, which the
+# docs warn against. SKIP_PY_COMPILATION is the docs' recommendation for VMs:
+# skips byte-compiling for a much faster install.
+curl -fsSL https://packages.cloud.google.com/apt/doc/apt-key.gpg \
+  | sudo gpg --dearmor -o /usr/share/keyrings/cloud.google.gpg --yes
+echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" \
+  | sudo tee /etc/apt/sources.list.d/google-cloud-sdk.list > /dev/null
+sudo apt-get update -y
+sudo CLOUDSDK_SKIP_PY_COMPILATION=1 apt-get install -y google-cloud-cli
 
 # --- Temurin JDK 21 (https://adoptium.net/installation/linux/) ---------------
 wget -qO - https://packages.adoptium.net/artifactory/api/gpg/key/public \
