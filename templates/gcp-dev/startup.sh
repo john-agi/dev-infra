@@ -188,6 +188,13 @@ sudo install -m 0644 \
   /etc/apparmor.d/bwrap-userns-restrict
 sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
 
+# --- Tailscale (https://tailscale.com/download/linux) -------------------------
+# For reaching Android test devices (adb) on the tailnet ONLY. Coder's own
+# networking runs over the public access URL and must never ride Tailscale
+# (see docs/coder-server.md). Join is manual: `sudo tailscale up` + browser
+# auth after a rebuild.
+curl -fsSL https://tailscale.com/install.sh | sh
+
 # --- Persist env for interactive shells ---------------------------------------
 if ! grep -q ANDROID_HOME "$HOME/.bashrc"; then
   cat >> "$HOME/.bashrc" <<'EOF'
