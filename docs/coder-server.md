@@ -30,6 +30,8 @@ This file records its configuration so changes survive session context.
   `/etc/coder.d/coder.env.bak-tsnet`.
 - **Legacy URL:** `https://coder-server.tail7b2361.ts.net` still served via
   `tailscale serve` (tailnet-only proxy to :3000), kept as a backup path.
+  Retire it with `sudo tailscale serve reset` on the VM; re-add with
+  `sudo tailscale serve --bg --https=443 http://127.0.0.1:3000`.
 
 ## Why the migration
 
