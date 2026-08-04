@@ -49,3 +49,19 @@ from Coder infra (server and workspaces) as part of the migration.
 `/etc/coder.d/coder.env.bak-tsnet` on the VM preserves the pre-migration
 environment file, but note the old access URL it references no longer
 exists — rolling back requires re-creating a serving path for it first.
+
+## Direct SSH bypass (dev-direct)
+
+The Coder agent has an upstream deadlock bug (coder/coder#22864): its relay
+reader stalls for 15-30 min under peer churn — new SSH connections hang
+silently while the dashboard stays green (stale stats are the tell). Until
+fixed upstream, daily SSH goes direct to the VM over GCP IAP, bypassing
+Coder networking entirely: the `dev-direct` host entry in `~/.ssh/config`
+(IAP ProxyCommand, user john-agi, key `~/.ssh/id_ed25519`).
+
+If a rebuild wipes the home dir, re-install the key:
+
+```sh
+gcloud compute ssh coder-john-agi-dev --zone=southamerica-east1-a --tunnel-through-iap \
+  --command="echo '<contents of ~/.ssh/id_ed25519.pub>' | sudo tee -a /home/john-agi/.ssh/authorized_keys"
+```
