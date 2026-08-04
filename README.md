@@ -19,9 +19,10 @@ Infrastructure-as-code for the AGI Inc remote dev environment (Coder on GCP).
 - Control plane: `coder-server` VM (e2-medium) in `flight-agi-443602`,
   zone `southamerica-east1-a`, systemd service `coder`, config at
   `/etc/coder.d/coder.env`, embedded Postgres.
-- Access URL: Coder tunnel (interim) — Tailscale or a proper domain is the
-  planned endgame; the GitHub-App external auth + git-clone modules stay
-  disabled until that stable URL exists (see comments in `main.tf`).
+- Access URL: `https://coder.theagi.company` (static IP + Cloudflare DNS +
+  Caddy/Let's Encrypt; see `docs/coder-server.md`). This is the stable URL
+  that unblocks enabling the GitHub-App external auth + git-clone modules
+  (see comments in `main.tf`).
 - Every GCP resource carries the label `purpose=coder-sandbox` for cost
   filtering and cleanup.
 

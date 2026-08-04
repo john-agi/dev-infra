@@ -13,7 +13,8 @@ This file records its configuration so changes survive session context.
   `default-allow-http/https` firewall rules are tag-gated; without these
   ports 80/443 are blocked and Let's Encrypt renewal fails)
 - **Admin access:** `gcloud compute ssh coder-server --zone=southamerica-east1-a --tunnel-through-iap`
-  (the VM is also on the Tailscale tailnet as backup access)
+  (Tailscale was fully removed from Coder infra on 2026-08-04; both the
+  coder-server VM and workspace VMs are logged out of the tailnet)
 
 ## Access URL / TLS (migrated 2026-08-04)
 
@@ -26,12 +27,17 @@ This file records its configuration so changes survive session context.
   specifically because Tailscale Serve holds 443 on the tailnet IP.
 - **Coder config:** `/etc/coder.d/coder.env`
   (`CODER_ACCESS_URL=https://coder.theagi.company`,
-  `CODER_HTTP_ADDRESS=127.0.0.1:3000`). Pre-migration backup:
+  `CODER_HTTP_ADDRESS=127.0.0.1:3000`,
+  `CODER_DERP_FORCE_WEBSOCKETS=true`). Pre-migration backup:
   `/etc/coder.d/coder.env.bak-tsnet`.
-- **Legacy URL:** `https://coder-server.tail7b2361.ts.net` still served via
-  `tailscale serve` (tailnet-only proxy to :3000), kept as a backup path.
-  Retire it with `sudo tailscale serve reset` on the VM; re-add with
-  `sudo tailscale serve --bg --https=443 http://127.0.0.1:3000`.
+- **DERP over WebSockets is required:** with any proxy in front of Coder
+  (Caddy now, Tailscale Serve before), the raw `Upgrade: derp` relay
+  connection dies silently mid-life — heartbeats stay green while new
+  tunnel handshakes blackhole for ~15-30 min (TCP retransmit timeout),
+  seen as silent `coder ssh` hangs and "agent is unreachable" 500s in
+  `journalctl -u coder`. `CODER_DERP_FORCE_WEBSOCKETS=true` fixes it.
+- **Legacy URL retired 2026-08-04:** `https://coder-server.tail7b2361.ts.net`
+  is gone — the serve config was reset and the VM logged out of the tailnet.
 
 ## Why the migration
 
