@@ -44,7 +44,7 @@ WS="${CODER_WORKSPACE_NAME:-dev}"
 (
   while true; do
     CODER_SESSION_TOKEN=$(op read "op://workspace-env/coder-keepalive/token" 2>/dev/null) \
-      coder --url "${CODER_AGENT_URL:-https://coder-server.tail7b2361.ts.net}" \
+      coder --url "${CODER_AGENT_URL:-https://coder.theagi.company}" \
       schedule extend "$WS" 2h || true
     sleep 1800
   done
