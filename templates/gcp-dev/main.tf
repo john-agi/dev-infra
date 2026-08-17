@@ -23,7 +23,7 @@ variable "op_token" {
 }
 
 locals {
-  zone = "southamerica-east1-a"
+  zone = "us-west1-a"
   # Ensure Coder username is a valid Linux username
   linux_user = lower(substr(data.coder_workspace_owner.me.name, 0, 32))
 }
@@ -46,31 +46,50 @@ data "coder_parameter" "machine_type" {
   mutable      = true
   order        = 1
   option {
-    name  = "8 vCPU / 32 GB (light — ~$0.62/hr)"
+    name  = "8 vCPU / 32 GB (light — ~$0.39/hr)"
     value = "n2-standard-8"
   }
   option {
-    name  = "16 vCPU / 64 GB (daily — ~$1.23/hr)"
+    name  = "16 vCPU / 64 GB (daily — ~$0.78/hr)"
     value = "n2-standard-16"
   }
   option {
-    name  = "32 vCPU / 128 GB (spike — ~$2.47/hr)"
+    name  = "32 vCPU / 128 GB (spike — ~$1.55/hr)"
     value = "n2-standard-32"
   }
 }
 
+# One-shot: seed the root disk from a GCE snapshot when the disk is (re)created
+# (region moves, disaster recovery). Ephemeral, so it resets to "" after every
+# build; the disk's ignore_changes keeps that reset from forcing a replacement.
+data "coder_parameter" "restore_snapshot" {
+  name         = "restore_snapshot"
+  display_name = "Restore root disk from snapshot"
+  description  = "Name of a GCE snapshot to seed the root disk from when it is (re)created. Leave empty."
+  type         = "string"
+  default      = ""
+  mutable      = true
+  ephemeral    = true
+  order        = 9
+}
+
 # Persistent root disk: the workspace's identity. Compute below is disposable.
 resource "google_compute_disk" "root" {
-  name  = "coder-${data.coder_workspace.me.id}-root"
-  type  = "pd-balanced"
-  size  = 256
-  zone  = local.zone
-  image = "ubuntu-os-cloud/ubuntu-2404-lts-amd64"
+  name     = "coder-${data.coder_workspace.me.id}-root"
+  type     = "pd-balanced"
+  size     = 256
+  zone     = local.zone
+  image    = data.coder_parameter.restore_snapshot.value == "" ? "ubuntu-os-cloud/ubuntu-2404-lts-amd64" : null
+  snapshot = data.coder_parameter.restore_snapshot.value == "" ? null : data.coder_parameter.restore_snapshot.value
   labels = {
     purpose = "coder-sandbox"
   }
   lifecycle {
-    ignore_changes = [name, image]
+    ignore_changes = [name, image, snapshot]
+    # Build the replacement disk before deleting the old one. Side effect we
+    # want: a same-zone replacement now fails on the name clash instead of
+    # deleting the data first — snapshot + restore_snapshot is the path then.
+    create_before_destroy = true
   }
 }
 

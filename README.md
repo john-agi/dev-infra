@@ -5,8 +5,10 @@ Infrastructure-as-code for the AGI Inc remote dev environment (Coder on GCP).
 ## Layout
 
 - `templates/gcp-dev/` — the Coder workspace template. One big N2 VM per
-  workspace in `southamerica-east1-a` (São Paulo), full-root-disk persistence,
-  auto-stop on idle. Pushed with:
+  workspace in `us-west1-a` (Oregon), full-root-disk persistence,
+  auto-stop on idle. A one-shot ephemeral `restore_snapshot` parameter seeds
+  the root disk from a GCE snapshot when the disk is (re)created (region
+  moves, disaster recovery). Pushed with:
 
   ```bash
   coder templates push gcp-dev \
@@ -17,7 +19,7 @@ Infrastructure-as-code for the AGI Inc remote dev environment (Coder on GCP).
 ## Deployment facts
 
 - Control plane: `coder-server` VM (e2-medium) in `flight-agi-443602`,
-  zone `southamerica-east1-a`, systemd service `coder`, config at
+  zone `us-west1-a`, systemd service `coder`, config at
   `/etc/coder.d/coder.env`, embedded Postgres.
 - Access URL: `https://coder.theagi.company` (static IP + Cloudflare DNS +
   Caddy/Let's Encrypt; see `docs/coder-server.md`). This is the stable URL
