@@ -30,31 +30,6 @@ exit $code
 SLACKME
 chmod +x "$HOME/bin/slackme"
 
-cat > "$HOME/bin/keepalive" <<'KEEPALIVE'
-#!/usr/bin/env bash
-# Run a command while bumping the workspace autostop deadline every 30 min,
-# so unattended work (agents in tmux, overnight builds) survives idle
-# detection. When the command exits, bumping stops and normal autostop
-# reclaims the machine. Composable: keepalive slackme ./gradlew build
-set -uo pipefail
-WS="${CODER_WORKSPACE_NAME:-dev}"
-# Bumper must be fully detached from the session's tty (else its sleep child
-# holds stdout open and hangs non-interactive SSH), and the trap must kill
-# its children too, not just the subshell.
-(
-  while true; do
-    CODER_SESSION_TOKEN=$(op read "op://workspace-env/coder-keepalive/token" 2>/dev/null) \
-      coder --url "${CODER_AGENT_URL:-https://coder.theagi.company}" \
-      schedule extend "$WS" 2h || true
-    sleep 1800
-  done
-) >/dev/null 2>&1 </dev/null &
-BUMPER=$!
-trap 'pkill -P "$BUMPER" 2>/dev/null; kill "$BUMPER" 2>/dev/null' EXIT
-"$@"
-KEEPALIVE
-chmod +x "$HOME/bin/keepalive"
-
 BOOTSTRAP_VERSION=5
 MARKER="$HOME/.bootstrap-done"
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER")" = "$BOOTSTRAP_VERSION" ]; then
