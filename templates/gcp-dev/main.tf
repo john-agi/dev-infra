@@ -180,17 +180,23 @@ module "onepassword" {
   service_account_token = var.op_token
 }
 
-# Clones use Coder's GitHub external auth (Coder App installed on agi-inc);
-# repos that already exist locally are left untouched.
+# Clones use Coder's GitHub external auth; repos that already exist locally
+# are left untouched. Keep the repository name as the key so Terraform module
+# addresses remain stable when a repository URL changes.
 module "git-clone" {
-  for_each = toset([
-    "mobile", "mobile-vw", "mobile-research", "mobile-local",
-    "agi-backend-rust", "eval-core",
-  ])
+  for_each = {
+    mobile              = "https://github.com/agi-inc/mobile"
+    mobile-vw           = "https://github.com/agi-inc/mobile-vw"
+    mobile-research     = "https://github.com/agi-inc/mobile-research"
+    mobile-local        = "https://github.com/agi-inc/mobile-local"
+    agi-backend-rust    = "https://github.com/agi-inc/agi-backend-rust"
+    eval-core           = "https://github.com/agi-inc/eval-core"
+    Android-App-Graph   = "https://github.com/john-agi/Android-App-Graph.git"
+  }
   source   = "registry.coder.com/coder/git-clone/coder"
   version  = "2.0.2"
   agent_id = coder_agent.main.id
-  url      = "https://github.com/agi-inc/${each.key}"
+  url      = each.value
   base_dir = "/home/${local.linux_user}/dev"
 }
 
