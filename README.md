@@ -18,6 +18,9 @@ Infrastructure-as-code for the AGI Inc remote dev environment (Coder on GCP).
 
 ## Deployment facts
 
+For USB Android devices attached to a local Mac, see
+[ADB setup and laptop migration](docs/adb.md).
+
 - Control plane: `coder-server` VM (e2-medium) in `flight-agi-443602`,
   zone `us-west1-a`, systemd service `coder`, config at
   `/etc/coder.d/coder.env`, embedded Postgres.
