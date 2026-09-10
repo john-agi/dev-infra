@@ -193,6 +193,8 @@ module "git-clone" {
     eval-core           = "https://github.com/agi-inc/eval-core"
     Android-App-Graph   = "https://github.com/john-agi/Android-App-Graph.git"
     wearables           = "https://github.com/agi-inc/wearables.git"
+    agents              = "https://github.com/agi-inc/agents"
+    platform            = "https://github.com/agi-inc/platform"
   }
   source   = "registry.coder.com/coder/git-clone/coder"
   version  = "2.0.2"

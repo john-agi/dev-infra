@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Workspace bootstrap for gcp-dev template. Runs as the workspace user
-# (passwordless sudo) on every start; the marker below makes it a no-op
+# (passwordless sudo) on every start; the marker below skips the base setup
 # after the first successful run since the root disk persists.
 # Install commands follow each tool's official docs (verified 2026-07-21);
 # sources are noted inline.
@@ -30,9 +30,19 @@ exit $code
 SLACKME
 chmod +x "$HOME/bin/slackme"
 
+# --- Sentry CLI (https://docs.sentry.io/cli/installation/) ---------------------
+# Also runs for bootstrapped disks so existing workspaces get the CLI.
+# curl is provided by the base packages on fresh disks.
+ensure_sentry_cli() {
+  if ! command -v sentry-cli > /dev/null 2>&1; then
+    curl -fsSL https://sentry.io/get-cli/ | sh
+  fi
+}
+
 BOOTSTRAP_VERSION=5
 MARKER="$HOME/.bootstrap-done"
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER")" = "$BOOTSTRAP_VERSION" ]; then
+  ensure_sentry_cli
   echo "bootstrap v$BOOTSTRAP_VERSION already done; skipping"
   exit 0
 fi
@@ -43,6 +53,8 @@ export DEBIAN_FRONTEND=noninteractive
 sudo apt-get update -y
 sudo apt-get install -y build-essential unzip zip tmux ripgrep jq git \
   ca-certificates curl wget gpg apt-transport-https pkg-config
+
+ensure_sentry_cli
 
 # --- GitHub CLI (https://github.com/cli/cli/blob/trunk/docs/install_linux.md) -
 sudo mkdir -p -m 755 /etc/apt/keyrings
