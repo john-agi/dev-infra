@@ -9,7 +9,6 @@ set -euo pipefail
 # --- Always-run section: cheap, executes on every boot (before marker gate) --
 # Notifications use the current 1Password integration. Future secrets and
 # multi-agent coordination workflows remain open in the decision memo.
-# Usage and agent conventions: docs/slackme.md.
 mkdir -p "$HOME/bin"
 cat > "$HOME/bin/slackme" <<'SLACKME'
 #!/usr/bin/env bash

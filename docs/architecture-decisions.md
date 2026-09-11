@@ -42,8 +42,7 @@ environment exists, what is working, and what to revisit.
    workspace lifetime into a repeatable flow. Phone control can follow later.
 
 The sections below preserve the supporting detail. Operational instructions
-live in [Coder operations](coder-server.md), [ADB setup](adb.md), and
-[`slackme` usage](slackme.md).
+live in [Coder operations](coder-server.md) and [ADB setup](adb.md).
 
 ## Why this architecture
 
@@ -181,9 +180,8 @@ maintained inventory covering skills, MCP servers, plugins, and connectors.
   MCP did not notify me in my experience. I have not investigated whether
   Slack settings can change that. `slackme` is sufficient for now.
 
-Agents should wrap substantial, finite tasks with `slackme`; it is a
-completion notification, not phone control or a VM keep-awake mechanism.
-See [usage and agent conventions](slackme.md).
+- **TODO:** define and document the agent notification workflow, including
+  how instructions will be made available to agents running on the VM.
 
 </details>
 

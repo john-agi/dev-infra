@@ -34,7 +34,6 @@ that record current as the environment evolves.
 The workspace uses one-hour auto-stop, with manual deadline extensions for
 long tasks. For unattended work,
 see [workspace lifetime and sessions](docs/coder-server.md#workspace-lifetime-and-sessions).
-For Slack completion alerts, see [`slackme` usage](docs/slackme.md).
 
 ## Deployment facts
 

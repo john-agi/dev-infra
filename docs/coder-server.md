@@ -159,8 +159,8 @@ shutdown deadline manually for tasks that need longer. A reliable way to
 keep the VM running while useful work continues is still unresolved.
 This schedule is configured in Coder, outside the Terraform template.
 
-Use [`slackme`](slackme.md) for completion alerts; it does not extend the
-deadline or keep the workspace running.
+Completion alerts from `slackme` do not extend the deadline or keep the
+workspace running.
 
 This addresses remote agent and build execution. USB Android device access
 still requires the Mac to be awake and connected, as described in
