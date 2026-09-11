@@ -5,14 +5,14 @@ Infrastructure-as-code for the AGI Inc remote dev environment (Coder on GCP).
 ## Why this setup
 
 I moved development to a persistent remote workspace so agents and heavy
-builds can run independently of my laptop, while I keep using Codex and
-Claude Code with the tools and subscriptions I already have.
+builds can continue when I close and secure my laptop, while reducing heat
+and battery use. I keep using Codex and Claude Code with my existing
+subscriptions. GCP was convenient because the company account was already
+connected; I usually keep a large VM rather than resize frequently.
 
-See [the architecture decision memo](docs/architecture-decisions.md) for
-the original problems, alternatives I tried, tradeoffs, and open questions
-around managing many agents, automation, and secrets. Phone access remains
-an optional follow-up. Keep the reasoning and status of those decisions in
-that memo as the environment evolves.
+See [the architecture decision memo](docs/architecture-decisions.md) for a
+quick summary, current decisions, and expandable supporting detail. Keep
+that record current as the environment evolves.
 
 ## Layout
 
@@ -31,8 +31,10 @@ that memo as the environment evolves.
 - `scripts/` — Mac and workspace setup helpers for USB Android devices;
   see [ADB setup and laptop migration](docs/adb.md).
 
-Workspace shutdown deadlines are managed in Coder. For unattended work,
+The workspace uses one-hour auto-stop, with manual deadline extensions for
+long tasks. For unattended work,
 see [workspace lifetime and sessions](docs/coder-server.md#workspace-lifetime-and-sessions).
+For Slack completion alerts, see [`slackme` usage](docs/slackme.md).
 
 ## Deployment facts
 
@@ -48,6 +50,10 @@ Configuration, connection workarounds, and recovery history are recorded in
   auth to populate workspace repositories.
 - Daily terminal access: cmux over [direct SSH through GCP IAP](docs/coder-server.md#direct-ssh-bypass-dev-direct).
   Tailscale is used for ADB access to local Android devices.
+- Workspace tools: terminal and file browser, with VS Code desktop and
+  code-server under evaluation. The Cursor desktop module is removed from
+  the published template; existing workspaces pick up the removal on their
+  next [template update](docs/coder-server.md#workspace-tools).
 - Every GCP resource carries the label `purpose=coder-sandbox` for cost
   filtering and cleanup.
 

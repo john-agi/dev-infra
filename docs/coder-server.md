@@ -135,6 +135,16 @@ gcloud compute ssh coder-john-agi-dev --zone=us-west1-a --tunnel-through-iap \
   --command="echo '<contents of ~/.ssh/id_ed25519.pub>' | sudo tee -a /home/john-agi/.ssh/authorized_keys"
 ```
 
+## Workspace tools
+
+The workspace retains terminal access, VS Code desktop, code-server, and
+file browser. Template version `remove-cursor-desktop-20260911`, published
+September 11, removes the Cursor desktop module. Existing workspaces pick
+up the removal when updated to that version.
+
+`coder update` stops a running workspace before updating it. Apply the
+template update at a planned restart so current tasks can finish first.
+
 ## Workspace lifetime and sessions
 
 The template creates compute while the workspace is started and retains
@@ -144,9 +154,13 @@ tools; it does not preserve running processes through a VM shutdown.
 Use a persistent terminal session such as tmux for work that must survive
 disconnecting cmux or closing the laptop. tmux is installed by the
 bootstrap, but agents are not automatically launched inside it. The Coder
-shutdown deadline must also cover the intended run: John extends deadlines
-manually. The automatic keepalive helper was removed in commit `dc4e1d1`.
-The Terraform template does not define the workspace's shutdown schedule.
+workspace is configured for one-hour auto-stop. John currently extends the
+shutdown deadline manually for tasks that need longer. A reliable way to
+keep the VM running while useful work continues is still unresolved.
+This schedule is configured in Coder, outside the Terraform template.
+
+Use [`slackme`](slackme.md) for completion alerts; it does not extend the
+deadline or keep the workspace running.
 
 This addresses remote agent and build execution. USB Android device access
 still requires the Mac to be awake and connected, as described in

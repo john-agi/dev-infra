@@ -46,20 +46,20 @@ data "coder_workspace_owner" "me" {}
 data "coder_parameter" "machine_type" {
   name         = "machine_type"
   display_name = "Machine size"
-  description  = "n2-standard-16 is the daily driver; drop to 8 on light days, 32 for spikes."
+  description  = "Usually kept at n2-standard-32; smaller sizes are available, but resizing requires a restart."
   default      = "n2-standard-16"
   mutable      = true
   order        = 1
   option {
-    name  = "8 vCPU / 32 GB (light — ~$0.39/hr)"
+    name  = "8 vCPU / 32 GB"
     value = "n2-standard-8"
   }
   option {
-    name  = "16 vCPU / 64 GB (daily — ~$0.78/hr)"
+    name  = "16 vCPU / 64 GB (template default)"
     value = "n2-standard-16"
   }
   option {
-    name  = "32 vCPU / 128 GB (spike — ~$1.55/hr)"
+    name  = "32 vCPU / 128 GB (usual choice)"
     value = "n2-standard-32"
   }
 }
@@ -148,14 +148,6 @@ module "code-server" {
   agent_id = coder_agent.main.id
   folder   = "/home/${local.linux_user}"
   order    = 1
-}
-
-module "cursor" {
-  count    = data.coder_workspace.me.start_count
-  source   = "registry.coder.com/coder/cursor/coder"
-  version  = "1.4.1"
-  agent_id = coder_agent.main.id
-  order    = 3
 }
 
 module "filebrowser" {
