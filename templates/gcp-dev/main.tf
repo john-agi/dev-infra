@@ -1,3 +1,5 @@
+# Workspace architecture, tradeoffs, and open decisions:
+# docs/architecture-decisions.md (paths in comments are relative to the repo).
 terraform {
   required_providers {
     coder = {
@@ -15,6 +17,9 @@ variable "project_id" {
   description = "Google Cloud project the workspaces live in."
 }
 
+# Current secrets integration. The alternatives and pilot in
+# docs/architecture-decisions.md#open-decision-secrets-and-environment-variables
+# remain under review; this template still uses 1Password.
 variable "op_token" {
   description = "1Password service account token (read-only, dev vault). Empty disables op auth."
   type        = string
@@ -73,7 +78,9 @@ data "coder_parameter" "restore_snapshot" {
   order        = 9
 }
 
-# Persistent root disk: the workspace's identity. Compute below is disposable.
+# Persistent root disk: the workspace's files and installed environment survive
+# compute replacement. Running processes do not survive a workspace stop.
+# Session/deadline handling: docs/coder-server.md#workspace-lifetime-and-sessions.
 resource "google_compute_disk" "root" {
   name     = "coder-${data.coder_workspace.me.id}-root"
   type     = "pd-balanced"
@@ -216,7 +223,8 @@ resource "google_compute_instance" "dev" {
   network_interface {
     network = "default"
     access_config {
-      // Ephemeral public IP (outbound reachability; no inbound rules exist)
+      // Ephemeral public IP for outbound access. Firewall rules are managed
+      // outside this template; see docs/coder-server.md for the IAP SSH path.
     }
   }
 
@@ -225,14 +233,15 @@ resource "google_compute_instance" "dev" {
     source      = google_compute_disk.root.name
   }
 
-  # KVM for Android emulator; requires N2 (Intel) — E2/AMD are excluded by GCP.
+  # N2 was selected for nested virtualization for Android emulator workloads.
   advanced_machine_features {
     enable_nested_virtualization = true
   }
 
-  # Identity is needed for the agent's google-instance-identity auth, but
-  # scopes are kept minimal so coding agents on the box can't drive GCP APIs
-  # with the default service account's permissions.
+  # Current default Compute identity is used for Coder instance authentication;
+  # its OAuth scopes request logging and monitoring writes only. A dedicated
+  # identity for fetching development secrets is a proposal in the decision
+  # memo, not an integration implemented by this block.
   service_account {
     email = data.google_compute_default_service_account.default.email
     scopes = [

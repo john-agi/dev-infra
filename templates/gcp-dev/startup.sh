@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Workspace bootstrap for gcp-dev template. Runs as the workspace user
 # (passwordless sudo) on every start; the marker below skips the base setup
-# after the first successful run since the root disk persists.
-# Install commands follow each tool's official docs (verified 2026-07-21);
-# sources are noted inline.
+# after a successful run of the current BOOTSTRAP_VERSION on this root disk.
+# Installation sources are noted inline. Tool inventory and rationale:
+# docs/architecture-decisions.md#tools-and-access (repo-relative path).
 set -euo pipefail
 
 # --- Always-run section: cheap, executes on every boot (before marker gate) --
+# Notifications use the current 1Password integration. Future secrets and
+# multi-agent coordination workflows remain open in the decision memo.
 mkdir -p "$HOME/bin"
 cat > "$HOME/bin/slackme" <<'SLACKME'
 #!/usr/bin/env bash
@@ -116,9 +118,9 @@ yes | sdkmanager --sdk_root="$ANDROID_HOME" \
   "platforms;android-37.0" "build-tools;36.0.0"
 set -o pipefail
 
-# --- Node.js LTS via NodeSource (https://github.com/nodesource/distributions)
-# System-wide install chosen over nodejs.org's nvm recommendation: nvm only
-# exists in shells that source nvm.sh, which breaks non-interactive agents.
+# --- Node.js 24 via NodeSource (https://github.com/nodesource/distributions)
+# System-wide installation makes Node available to noninteractive agents
+# without per-user shell initialization.
 curl -fsSL https://deb.nodesource.com/setup_24.x -o /tmp/nodesource_setup.sh
 sudo -E bash /tmp/nodesource_setup.sh
 sudo apt-get install -y nodejs
@@ -176,13 +178,16 @@ sudo install -m 0644 \
 sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
 
 # --- Tailscale (https://tailscale.com/download/linux) -------------------------
-# For reaching Android test devices (adb) on the tailnet ONLY. Coder's own
-# networking runs over the public access URL and must never ride Tailscale
-# (see docs/coder-server.md). Join is manual: `sudo tailscale up` + browser
-# auth after a rebuild.
+# For reaching Android test devices (ADB) on the tailnet. Coder's serving
+# path uses the public access URL; direct SSH uses GCP IAP (docs/coder-server.md).
+# Join manually with `sudo tailscale up` + browser auth if this disk has no
+# Tailscale state. Ordinary workspace restarts retain state on the root disk.
+# Configure the Mac's ADB endpoint separately using docs/adb.md.
 curl -fsSL https://tailscale.com/install.sh | sh
 
 # --- Persist env for interactive shells ---------------------------------------
+# Machine-local SDK paths only. Application secrets use the integration in
+# main.tf; the proposed replacement is documented in the decision memo.
 if ! grep -q ANDROID_HOME "$HOME/.bashrc"; then
   cat >> "$HOME/.bashrc" <<'EOF'
 

@@ -1,5 +1,8 @@
 # USB Android devices from Coder
 
+For the reasoning behind the remote workspace and its laptop dependencies,
+see [the architecture decision memo](architecture-decisions.md#tradeoffs-i-accepted).
+
 The device plugs into the Mac. Its ADB server listens on `127.0.0.1:5037`.
 Tailscale Serve forwards the Mac's tailnet port `5037` to that local server.
 Coder connects directly to the Mac's MagicDNS hostname:
@@ -12,6 +15,8 @@ This enables ADB device control for peers permitted by the tailnet policy.
 The laptop must remain awake and connected to Tailscale, with ADB running
 and the USB device authorized for debugging. No SSH tunnel or additional
 macOS login service is installed.
+This Tailscale connection is for ADB. Terminal sessions use the
+[direct SSH path through GCP IAP](coder-server.md#direct-ssh-bypass-dev-direct).
 
 ## Setup or laptop migration
 
@@ -41,6 +46,9 @@ sources `~/.config/dev-infra/adb.env` from both `.bashrc` and `.profile`.
 Existing shells must source that file or reconnect. Noninteractive commands
 that do not load either shell file must source it explicitly. The setting
 persists on the workspace disk; no template push or rebuild is required.
+`adb.env` contains the machine-specific ADB endpoint, with no secret values.
+This local connection setting is separate from the
+[application-secret design under review](architecture-decisions.md#open-decision-secrets-and-environment-variables).
 
 Tailscale preserves the Serve configuration across restarts. ADB itself
 must be started again after a Mac reboot, with `adb start-server` or by

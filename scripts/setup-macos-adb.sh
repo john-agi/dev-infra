@@ -1,5 +1,6 @@
 #!/bin/bash
 # Share local USB ADB with permitted tailnet peers using Tailscale Serve.
+# Setup and laptop requirements: docs/adb.md (relative to the repo root).
 set -euo pipefail
 
 if [[ $(uname -s) != Darwin ]]; then

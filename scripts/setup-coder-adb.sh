@@ -1,5 +1,6 @@
 #!/bin/bash
 # Select the Mac's direct Tailscale ADB endpoint.
+# Setup and laptop requirements: docs/adb.md (relative to the repo root).
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
@@ -21,6 +22,7 @@ socket = f'tcp:{host}:5037'
 stamp = time.strftime('%Y%m%d-%H%M%S')
 home = pathlib.Path.home()
 config = home / '.config/dev-infra/adb.env'
+# Machine-local connection configuration only; this file contains no secrets.
 config.parent.mkdir(parents=True, exist_ok=True)
 env = f'export ADB_SERVER_SOCKET={socket}\n'
 if not config.exists() or config.read_text() != env:

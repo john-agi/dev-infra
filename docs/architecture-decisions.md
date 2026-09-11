@@ -170,7 +170,8 @@ unattended work still needs a durable session and enough time before
 workspace shutdown. tmux is installed, but the template does not
 automatically put every agent into it. I also removed an automatic
 keepalive helper and chose to extend workspace deadlines manually
-(recorded in commit `dc4e1d1`).
+(recorded in commit `dc4e1d1`). See the operational guidance for
+[workspace lifetime and sessions](coder-server.md#workspace-lifetime-and-sessions).
 
 Second, Android devices connected by USB to my Mac still depend on that
 Mac being awake, connected, and running ADB. Remote builds and agents can

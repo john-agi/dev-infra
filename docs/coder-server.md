@@ -2,6 +2,8 @@
 
 The Coder control plane is a hand-managed GCE VM (not Terraform-managed).
 This file records its configuration so changes survive session context.
+For why this environment was chosen and which decisions remain open, see
+[the architecture decision memo](architecture-decisions.md).
 
 ## Instance
 
@@ -92,6 +94,9 @@ in agent logs) and all traffic fell back to the embedded relay, which was
 itself unreliable behind the overlay's proxy. Symptoms: silent SSH hangs
 and "stale" agent stats in the dashboard. The overlay was fully removed
 from Coder infra (server and workspaces) as part of the migration.
+Tailscale was later reintroduced in workspaces for
+[Android device access](adb.md); Coder's serving path uses the public URL,
+and the direct SSH workaround below uses GCP IAP.
 
 ## Rollback (to pre-migration config)
 
@@ -101,28 +106,49 @@ exists — rolling back requires re-creating a serving path for it first.
 
 ## Direct SSH bypass (dev-direct)
 
-The Coder agent has an upstream deadlock bug (coder/coder#22864): its relay
-reader stalls for 15-30 min under peer churn — new SSH connections hang
-silently while the dashboard stays green (stale stats are the tell). Until
-fixed upstream, daily SSH goes direct to the VM over GCP IAP, bypassing
-Coder networking entirely: the `dev-direct` host entry in `~/.ssh/config`
+The August 2026 investigation recorded relay stalls under peer churn,
+attributed to coder/coder#22864: new SSH connections hung for 15-30 min
+while the dashboard stayed green with stale stats. The resulting daily
+SSH path goes direct to the VM over GCP IAP, bypassing Coder networking:
+the `dev-direct` host entry in `~/.ssh/config`
 (IAP ProxyCommand, user john-agi, key `~/.ssh/id_ed25519`). The
 ProxyCommand must use the **absolute** gcloud path
 (`~/google-cloud-sdk/bin/gcloud`): GUI apps such as cmux spawn `ssh` without
 the login shell's PATH, and a bare `gcloud` fails with `exec: gcloud: not
 found` → "remote session disconnected" (`coder config-ssh` avoids the same
 trap by writing `/opt/homebrew/bin/coder`).
+The successful `coder ssh` check during the September upgrade records a
+working connection at that time; the intermittent relay behavior has not
+been reassessed here.
 
 Every workspace start is a brand-new GCE instance on the persistent disk,
 and cloud-init regenerates the SSH host keys when it sees a new
-instance-id — so `ssh dev-direct` reports "REMOTE HOST IDENTIFICATION HAS
-CHANGED" after each start. Clear it with `ssh-keygen -R coder-john-agi-dev`
-(the IAP tunnel already pins the target instance, so this is not a MITM
-signal).
+instance-id — so `ssh dev-direct` can report "REMOTE HOST IDENTIFICATION HAS
+CHANGED" after a start. Once the expected instance recreation is confirmed,
+clear the old entry with `ssh-keygen -R coder-john-agi-dev`.
 
-If a rebuild wipes the home dir, re-install the key:
+Ordinary stops and starts retain the home directory on the persistent root
+disk. If a fresh disk or restored snapshot lacks the SSH key, re-install it:
 
 ```sh
 gcloud compute ssh coder-john-agi-dev --zone=us-west1-a --tunnel-through-iap \
   --command="echo '<contents of ~/.ssh/id_ed25519.pub>' | sudo tee -a /home/john-agi/.ssh/authorized_keys"
 ```
+
+## Workspace lifetime and sessions
+
+The template creates compute while the workspace is started and retains
+the root disk when it stops. Disk persistence keeps files and installed
+tools; it does not preserve running processes through a VM shutdown.
+
+Use a persistent terminal session such as tmux for work that must survive
+disconnecting cmux or closing the laptop. tmux is installed by the
+bootstrap, but agents are not automatically launched inside it. The Coder
+shutdown deadline must also cover the intended run: John extends deadlines
+manually. The automatic keepalive helper was removed in commit `dc4e1d1`.
+The Terraform template does not define the workspace's shutdown schedule.
+
+This addresses remote agent and build execution. USB Android device access
+still requires the Mac to be awake and connected, as described in
+[the ADB guide](adb.md). The [decision memo](architecture-decisions.md#tradeoffs-i-accepted)
+records this tradeoff and the remaining workflow limitations.
