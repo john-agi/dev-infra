@@ -7,6 +7,8 @@ This file records its configuration so changes survive session context.
 
 - **VM:** `coder-server`, `e2-medium`, zone `us-west1-a`, project `flight-agi-443602`
   (moved from `southamerica-east1-a` on 2026-08-17 — see History)
+- **Coder:** `2.36.5-1` Debian package (`v2.36.5+28c4c83`), upgraded
+  2026-09-11; systemd service `coder`, binary `/usr/bin/coder`
 - **IPs:** internal `10.138.0.2`, external `34.145.101.64` (reserved as
   static address `coder-server-ip` in `us-west1` on 2026-08-17 — do not
   release it; DNS points at it)
@@ -41,6 +43,29 @@ This file records its configuration so changes survive session context.
   `journalctl -u coder`. `CODER_DERP_FORCE_WEBSOCKETS=true` mitigates it.
 
 ## History
+
+**2026-09-11 — upgraded Coder 2.35.3 → 2.36.5 (stable).** Installed the
+official `coder_2.36.5_linux_amd64.deb` after verifying its published SHA-256.
+Stopped Coder and its embedded PostgreSQL before backing up, then installed
+with `dpkg --force-confold --install` and restarted the service. The Coder
+environment file and Caddy configuration retained their original checksums.
+Public dashboard, health endpoint, authenticated workspace listing, and
+`coder ssh dev -- hostname` passed verification; `john-agi/dev` remained
+running and healthy.
+
+Pre-upgrade recovery copies:
+
+- GCE disk snapshot: `coder-server-pre-2365-20260911`, stored in `us-west1`,
+  source disk `coder-server`, label `purpose=coder-sandbox`.
+- On the VM: `/var/backups/coder/pre-2.36.5-20260911-M0nISB/` (root-only),
+  containing verified `coder-state.tar.gz`, checksum, archive index, and
+  original configuration checksums. The archive includes the embedded
+  PostgreSQL data under `/home/coder/.config/coderv2`, Coder/Caddy settings,
+  systemd unit, and old Coder binary.
+
+Recovery requires the matching pre-upgrade database and binary; do not
+downgrade just the package after database migrations. Review these backups
+for removal after the upgrade has been in use for at least a week.
 
 **2026-08-17 — moved from São Paulo to Oregon.** Both the control plane and
 the `john-agi/dev` workspace moved `southamerica-east1-a` → `us-west1-a`
