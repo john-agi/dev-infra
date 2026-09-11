@@ -2,6 +2,17 @@
 
 Infrastructure-as-code for the AGI Inc remote dev environment (Coder on GCP).
 
+## Why this setup
+
+I moved development to a persistent remote workspace so agents and heavy
+builds can run independently of my laptop, while I keep using Codex and
+Claude Code with the tools and subscriptions I already have.
+
+See [the architecture decision memo](docs/architecture-decisions.md) for
+the original problems, alternatives I tried, tradeoffs, and open questions
+around managing many agents, automation, and secrets. Phone access remains
+an optional follow-up.
+
 ## Layout
 
 - `templates/gcp-dev/` — the Coder workspace template. One big N2 VM per
@@ -33,6 +44,12 @@ For USB Android devices attached to a local Mac, see
 
 ## Secrets
 
-Workspace secrets come from 1Password via a service account token
-(`op_token` template variable), consumed with `op run --env-file` and
-`op://` references. No secrets in this repo, ever.
+The current workspace integration uses 1Password via a service account
+token (`op_token` template variable), consumed with `op run --env-file` and
+`op://` references. This is the initial implementation; the longer-term
+approach for local development, remote workspaces, CI, and other developers
+is [still under review](docs/architecture-decisions.md#open-decision-secrets-and-environment-variables).
+The target is one central home for application secrets, fetched when needed,
+with only access identities or bootstrap credentials at each destination.
+1Password, Infisical, Doppler, and SOPS remain under consideration.
+No secrets in this repo, ever.
