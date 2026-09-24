@@ -149,7 +149,7 @@ supports recovery and region moves.
 | Coding agents | Codex CLI and Claude Code |
 | Access | cmux over SSH through GCP IAP; Coder terminal, VS Code desktop, code-server, file browser, and tmux |
 | Repository operations | Git, GitHub CLI, Coder GitHub external authentication, and repository cloning |
-| Cloud/service operations | Google Cloud, Neon, Vercel, and Sentry CLIs |
+| Cloud/service operations | Google Cloud, Neon, Vercel, and Sentry CLIs; Terraform |
 | Build environment | JDK 21, Android SDK, Node.js, uv, Rust, Docker, and base build tools |
 | Android devices | ADB through Tailscale to the Mac |
 | Secrets and notifications | 1Password integration and the `slackme` helper |

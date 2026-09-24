@@ -41,10 +41,25 @@ ensure_sentry_cli() {
   fi
 }
 
+# --- Terraform (https://developer.hashicorp.com/terraform/install#linux) -------
+# Also runs for bootstrapped disks so existing workspaces get Terraform.
+ensure_terraform() {
+  if ! command -v terraform > /dev/null 2>&1; then
+    sudo mkdir -p -m 755 /usr/share/keyrings
+    wget -qO - https://apt.releases.hashicorp.com/gpg \
+      | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg --yes
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") main" \
+      | sudo tee /etc/apt/sources.list.d/hashicorp.list > /dev/null
+    sudo DEBIAN_FRONTEND=noninteractive apt-get update -y
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y terraform
+  fi
+}
+
 BOOTSTRAP_VERSION=5
 MARKER="$HOME/.bootstrap-done"
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER")" = "$BOOTSTRAP_VERSION" ]; then
   ensure_sentry_cli
+  ensure_terraform
   echo "bootstrap v$BOOTSTRAP_VERSION already done; skipping"
   exit 0
 fi
@@ -57,6 +72,7 @@ sudo apt-get install -y build-essential unzip zip tmux ripgrep jq git \
   ca-certificates curl wget gpg apt-transport-https pkg-config
 
 ensure_sentry_cli
+ensure_terraform
 
 # --- GitHub CLI (https://github.com/cli/cli/blob/trunk/docs/install_linux.md) -
 sudo mkdir -p -m 755 /etc/apt/keyrings
