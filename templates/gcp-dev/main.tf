@@ -31,6 +31,16 @@ locals {
   zone = "us-west1-a"
   # Ensure Coder username is a valid Linux username
   linux_user = lower(substr(data.coder_workspace_owner.me.name, 0, 32))
+  # Vanta requires environment/owner/project/dataclassification/application
+  # on every GCE instance; values match the coder-server VM.
+  labels = {
+    purpose            = "coder-sandbox"
+    environment        = "dev"
+    owner              = "platform"
+    project            = "coder"
+    application        = "coder-workspace"
+    dataclassification = "internal"
+  }
 }
 
 provider "google" {
@@ -88,9 +98,7 @@ resource "google_compute_disk" "root" {
   zone     = local.zone
   image    = data.coder_parameter.restore_snapshot.value == "" ? "ubuntu-os-cloud/ubuntu-2404-lts-amd64" : null
   snapshot = data.coder_parameter.restore_snapshot.value == "" ? null : data.coder_parameter.restore_snapshot.value
-  labels = {
-    purpose = "coder-sandbox"
-  }
+  labels   = local.labels
   lifecycle {
     ignore_changes = [name, image, snapshot]
     # Build the replacement disk before deleting the old one. Side effect we
@@ -208,9 +216,7 @@ resource "google_compute_instance" "dev" {
   name         = "coder-${lower(data.coder_workspace_owner.me.name)}-${lower(data.coder_workspace.me.name)}"
   machine_type = data.coder_parameter.machine_type.value
 
-  labels = {
-    purpose = "coder-sandbox"
-  }
+  labels = local.labels
 
   network_interface {
     network = "default"
