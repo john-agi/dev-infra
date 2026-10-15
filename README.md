@@ -40,6 +40,9 @@ see [workspace lifetime and sessions](docs/coder-server.md#workspace-lifetime-an
 Configuration, connection workarounds, and recovery history are recorded in
 [the Coder operations notes](docs/coder-server.md).
 
+An Orca remote-server trial is installed alongside Herdr; see
+[Orca server operations](docs/orca-server.md) for its service and connection details.
+
 - Control plane: `coder-server` VM (e2-medium) in `flight-agi-443602`,
   zone `us-west1-a`, systemd service `coder`, config at
   `/etc/coder.d/coder.env`, embedded Postgres.
