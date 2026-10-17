@@ -1,59 +1,121 @@
-# Orca remote-server trial
+# Orca remote server
 
-Installed October 15, 2026 alongside Herdr on the existing Coder VM.
+Orca runs as a remote server on the Coder workspace VM, so agents keep running
+when the laptop sleeps. The Mac and phone Orca apps connect to it over
+Tailscale. First installed October 15, 2026, alongside Herdr.
 
-Reproducible installer and instructions: [scripts/orca](../scripts/orca/README.md).
-Run `bash scripts/orca/setup-server.sh` on the VM to install or refresh it.
+The gcp-dev template sets it up on every workspace start with
+[`orca-server.sh`](../templates/gcp-dev/orca-server.sh), together with a
+[keep-alive](#keep-alive) that stops Coder's one-hour auto-stop from shutting
+the VM down while Orca is in use. A recreated workspace rebuilds both; only the
+steps under [New disk](#new-disk) are manual.
 
-- Desktop/package version: 1.4.224; official `stablyai/orca` Linux amd64 deb.
-- Application extracted under `~/.local/opt/orca-1.4.224`.
+- Version: 1.4.224, official `stablyai/orca` Linux amd64 deb, extracted under
+  `~/.local/opt/orca-1.4.224`.
 - CLI wrapper: `~/.local/bin/orca`, using the packaged Electron executable in
   Node mode to access the CLI inside `app.asar`.
 - Headless runtime: Orca-provisioned orcad with pinned Node 24.21.0 under
-  `~/.config/orca/orcad-artifacts`.
-- Profile: `~/.config/orca`.
-- User service: `~/.config/systemd/user/orca-server.service`; lingering enabled
-  for `john-agi` so the service continues after SSH logout.
-- Listener: `ws://100.94.35.47:6768`, bound only to the VM's Tailscale IP.
-- Project and working checkout: `/home/john-agi/dev/dev-infra`. Use the
-  original checkout directly; the initial trial worktree was removed at
-  John's request. Existing worktrees are visible in Orca.
+  `~/.config/orca/orcad-artifacts`. Profile: `~/.config/orca`.
+- User service: `~/.config/systemd/user/orca-server.service`; lingering keeps
+  it running without a login session.
+- Listener: `ws://<tailscale-ip>:6768`, currently `ws://100.94.35.47:6768`,
+  bound only to the VM's Tailscale address. Orca recommends Tailscale for
+  remote servers; it does not support Coder's tunnel, which would also cut
+  off the phone.
+- Projects are added from an Orca client (or `orca repo add`); the installer
+  does not register any. The existing profile has `~/dev/dev-infra` and others.
 
 ## Operations
-
-After `ssh coder.dev`:
 
 ```sh
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 systemctl --user status orca-server
+journalctl --user -u orca-server
 systemctl --user restart orca-server
-systemctl --user stop orca-server
 orca status --json
 ```
 
-The unit pins the runtime artifact path. Upgrading the desktop package alone
-does not upgrade this service; provision the new runtime and update the unit
-together. Headless auto-update is unavailable in this installation.
+Re-running `orca-server.sh` is safe. It restarts the server only when the
+service definition changes; terminals survive a server restart because they
+run in a separate daemon. On workspace start, its output is in the agent's
+"Orca server" script log in the Coder dashboard.
+
+To upgrade Orca, change `ORCA_VERSION` in `orca-server.sh`, review the
+internal runtime selector it calls, push the template, and re-run the script.
+Headless auto-update is unavailable in this installation. Keep the desktop
+and mobile apps on a compatible version.
+
+## Pairing
 
 Pairing URLs are credentials: keep them out of this repository and chat logs.
-The initial offer is emitted in the user journal; disable new offers with
-`--no-pairing` after clients are paired. Existing paired grants persist.
+The service runs with `--no-pairing`, so it never offers new pairings. To pair
+a client, stop the service, run the unit's `ExecStart` command in a private
+terminal without `--no-pairing`, and use the printed link. For the phone, add
+`--mobile-pairing` and scan the QR code with the phone on the same tailnet.
+Then stop that foreground server and start the service again. Each client
+keeps its own revocable grant.
 
-The Mac is paired through Orca's CLI as **Coder VM**. New pairing offers are
-disabled in the service. Verification from the Mac created a remote terminal,
-read its hostname and clean Git status, then confirmed the same terminal and
-saved pairing still worked after an orcad service restart. The temporary
-verification worktree was subsequently removed and a terminal opened in the
-original checkout. Agent account
-authentication and an actual coding-agent turn have not yet been tested.
+The Mac is paired as **Coder VM**. Verification from the Mac created a remote
+terminal, read its hostname and clean Git status, then confirmed the same
+terminal and saved pairing still worked after an orcad service restart.
 
-Coder still controls VM lifetime. Orca does not extend the Coder shutdown
-deadline, and running processes do not survive VM shutdown.
+## Keep-alive
 
-The packaged launcher required GTK and related Linux libraries plus the real
-`libasound2t64` library (replacing the OSS compatibility provider). Orcad runs
-without a graphical display. Browser automation needs a separately configured
-Chromium executable; terminals and Git do not require it.
+Coder stops the workspace an hour after the last activity it can see, and it
+only sees traffic through its own tunnel: `coder ssh`, the web terminal, and
+IDE connections. Orca's Tailscale connections never reach the Coder agent, so
+before this job the VM stopped an hour after every start even while Orca was
+in use.
+
+[`workspace-keepalive`](../templates/gcp-dev/workspace-keepalive.sh) runs every
+five minutes from a systemd user timer. The workspace counts as in use when:
+
+- an Orca client (Mac or phone) is connected to port 6768, or
+- any Orca terminal printed output in the last 30 minutes.
+
+While in use, it moves the Coder deadline to an hour from now. It never moves a
+deadline earlier, so manual extensions still work. When neither applies it
+leaves the deadline alone, and the workspace stops within about an hour.
+
+Not covered: work outside Orca, such as tmux sessions over `dev-direct`;
+extend the deadline manually for those. A terminal that prints continuously,
+or an Orca app left connected, keeps the VM running indefinitely.
+
+The template passes the workspace owner's Coder session token, which Coder
+regenerates on every start, and the install step writes it to
+`~/.config/workspace-keepalive/env` (mode 600). The token carries the owner's
+full Coder permissions, and anything running as the workspace user can read
+it. That was accepted to avoid a manual token step.
+
+```sh
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+systemctl --user list-timers workspace-keepalive.timer
+journalctl --user -u workspace-keepalive -n 20
+workspace-keepalive --dry-run   # report the decision without changing anything
+```
+
+`OUTPUT_WINDOW_MINUTES` (30), `EXTEND_MINUTES` (60), and `ORCA_PORT` (6768)
+override the defaults when set in the environment.
+
+## New disk
+
+After a workspace is recreated or restored onto a new disk:
+
+1. Join Tailscale with `sudo tailscale up` and browser sign-in. Until then the
+   installer skips the Orca server without failing the workspace start.
+2. Restart the workspace, or run `templates/gcp-dev/orca-server.sh` from a
+   dev-infra checkout.
+3. Pair the Mac and phone (see [Pairing](#pairing)) and add projects.
+
+The keep-alive needs no manual step.
+
+## Notes
+
+The packaged launcher requires GTK and related libraries plus the real
+`libasound2t64` library (replacing the OSS compatibility provider), even
+though orcad runs without a display. Browser automation needs a separately
+configured Chromium executable; terminals and Git do not require it.
 
 References: [remote servers](https://www.onorca.dev/docs/remote-servers),
+[mobile](https://www.onorca.dev/docs/mobile),
 [official releases](https://github.com/stablyai/orca/releases).

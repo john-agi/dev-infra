@@ -9,8 +9,8 @@ For why this environment was chosen and which decisions remain open, see
 
 - **VM:** `coder-server`, `e2-medium`, zone `us-west1-a`, project `flight-agi-443602`
   (moved from `southamerica-east1-a` on 2026-08-17 — see History)
-- **Coder:** `2.36.5-1` Debian package (`v2.36.5+28c4c83`), upgraded
-  2026-09-11; systemd service `coder`, binary `/usr/bin/coder`
+- **Coder:** `2.37.4-1` Debian package (`v2.37.4+1d24629`), upgraded
+  2026-10-17; systemd service `coder`, binary `/usr/bin/coder`
 - **IPs:** internal `10.138.0.2`, external `34.145.101.64` (reserved as
   static address `coder-server-ip` in `us-west1` on 2026-08-17 — do not
   release it; DNS points at it)
@@ -45,6 +45,25 @@ For why this environment was chosen and which decisions remain open, see
   `journalctl -u coder`. `CODER_DERP_FORCE_WEBSOCKETS=true` mitigates it.
 
 ## History
+
+**2026-10-17 — upgraded Coder 2.36.5 → 2.37.4 (stable).** 2.38.0 is the
+mainline release. Followed the 2026-09-11 procedure: verified the official
+`coder_2.37.4_linux_amd64.deb` against the release's published SHA-256 before
+any downtime, stopped Coder and its embedded PostgreSQL, backed up, took a disk
+snapshot, installed with `dpkg --force-confold --install`, and restarted. Coder
+was down about 3.5 minutes. The Coder environment file and Caddy configuration
+kept their checksums; `/healthz`, the public dashboard, and
+`/api/v2/buildinfo` passed, the `john-agi/dev` agent reconnected, and the new
+server process logged no errors. Authenticated workspace listing and
+`coder ssh dev -- hostname` also passed. Workspace agents update on their next
+start; `dev` ran agent 2.37.4 after an auto-stop and restart the same night.
+
+Pre-upgrade recovery copies:
+
+- GCE disk snapshot: `coder-server-pre-2374-20261017`, stored in `us-west1`,
+  source disk `coder-server`, with the VM's labels.
+- On the VM: `/var/backups/coder/pre-2.37.4-20261017-6bv2d4/` (root-only),
+  same layout as the previous backup below.
 
 **2026-09-11 — upgraded Coder 2.35.3 → 2.36.5 (stable).** Installed the
 official `coder_2.36.5_linux_amd64.deb` after verifying its published SHA-256.
@@ -154,10 +173,12 @@ tools; it does not preserve running processes through a VM shutdown.
 Use a persistent terminal session such as tmux for work that must survive
 disconnecting cmux or closing the laptop. tmux is installed by the
 bootstrap, but agents are not automatically launched inside it. The Coder
-workspace is configured for one-hour auto-stop. John currently extends the
-shutdown deadline manually for tasks that need longer. A reliable way to
-keep the VM running while useful work continues is still unresolved.
-This schedule is configured in Coder, outside the Terraform template.
+workspace is configured for one-hour auto-stop. The template's
+[keep-alive](orca-server.md#keep-alive) extends the deadline while an Orca
+client is connected or an Orca terminal has printed output in the last 30
+minutes. Work outside Orca, such as tmux sessions over `dev-direct`, still
+needs manual extensions. This schedule is configured in Coder, outside the
+Terraform template.
 
 Completion alerts from `slackme` do not extend the deadline or keep the
 workspace running.

@@ -31,8 +31,9 @@ that record current as the environment evolves.
 - `scripts/` — Mac and workspace setup helpers for USB Android devices;
   see [ADB setup and laptop migration](docs/adb.md).
 
-The workspace uses one-hour auto-stop, with manual deadline extensions for
-long tasks. For unattended work,
+The workspace uses one-hour auto-stop. A template-installed keep-alive extends
+the deadline while Orca is in use; other long tasks need manual extensions.
+For unattended work,
 see [workspace lifetime and sessions](docs/coder-server.md#workspace-lifetime-and-sessions).
 
 ## Deployment facts
@@ -40,8 +41,8 @@ see [workspace lifetime and sessions](docs/coder-server.md#workspace-lifetime-an
 Configuration, connection workarounds, and recovery history are recorded in
 [the Coder operations notes](docs/coder-server.md).
 
-An Orca remote-server trial is installed alongside Herdr; see
-[Orca server operations](docs/orca-server.md) for its service and connection details.
+The template also sets up an Orca remote server (alongside Herdr) and its
+keep-alive on every start; see [Orca server operations](docs/orca-server.md).
 
 - Control plane: `coder-server` VM (e2-medium) in `flight-agi-443602`,
   zone `us-west1-a`, systemd service `coder`, config at

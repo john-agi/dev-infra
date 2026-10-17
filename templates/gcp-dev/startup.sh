@@ -55,11 +55,30 @@ ensure_terraform() {
   fi
 }
 
+# --- Coder CLI (https://coder.com/docs/install/cli) ----------------------------
+# Also runs for bootstrapped disks. Downloaded from this deployment whenever the
+# versions differ, so the CLI follows server upgrades. Pushing templates from
+# the workspace needs a one-time `coder login`.
+# Callers use `|| echo`, which disables set -e here, hence the explicit chains.
+ensure_coder_cli() {
+  local url="${CODER_AGENT_URL%/}" want have
+  want=$(curl -fsS "$url/api/v2/buildinfo" \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])') || return 1
+  have=$("$HOME/.local/bin/coder" version --output json 2>/dev/null \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' 2>/dev/null || true)
+  [ "$want" = "$have" ] && return 0
+  mkdir -p "$HOME/.local/bin" &&
+    curl -fsSL "$url/bin/coder-linux-amd64" -o "$HOME/.local/bin/coder.download" &&
+    chmod 755 "$HOME/.local/bin/coder.download" &&
+    mv "$HOME/.local/bin/coder.download" "$HOME/.local/bin/coder"
+}
+
 BOOTSTRAP_VERSION=5
 MARKER="$HOME/.bootstrap-done"
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER")" = "$BOOTSTRAP_VERSION" ]; then
   ensure_sentry_cli
   ensure_terraform
+  ensure_coder_cli || echo "warning: Coder CLI not updated"
   echo "bootstrap v$BOOTSTRAP_VERSION already done; skipping"
   exit 0
 fi
@@ -73,6 +92,7 @@ sudo apt-get install -y build-essential unzip zip tmux ripgrep jq git \
 
 ensure_sentry_cli
 ensure_terraform
+ensure_coder_cli || echo "warning: Coder CLI not updated"
 
 # --- GitHub CLI (https://github.com/cli/cli/blob/trunk/docs/install_linux.md) -
 sudo mkdir -p -m 755 /etc/apt/keyrings
