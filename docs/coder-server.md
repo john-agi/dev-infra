@@ -77,7 +77,8 @@ running and healthy.
 Pre-upgrade recovery copies:
 
 - GCE disk snapshot: `coder-server-pre-2365-20260911`, stored in `us-west1`,
-  source disk `coder-server`, label `purpose=coder-sandbox`.
+  source disk `coder-server`, label `purpose=coder-sandbox`. Deleted
+  2026-10-17 after the 2.37.4 upgrade.
 - On the VM: `/var/backups/coder/pre-2.36.5-20260911-M0nISB/` (root-only),
   containing verified `coder-state.tar.gz`, checksum, archive index, and
   original configuration checksums. The archive includes the embedded
@@ -98,9 +99,9 @@ through the template's new `restore_snapshot` ephemeral parameter in a
 single `coder update` (same workspace ID; Terraform replaced the disk
 create-before-destroy; a later stop build confirmed the disk is left alone
 once the parameter resets). São Paulo VM, disk and static IP
-`35.198.14.214` were deleted the same day. **Only remaining cleanup:** the
-two safety snapshots — delete after ~2026-09-17 with
-`gcloud compute snapshots delete coder-server-premove-20260817 dev-root-premove-20260817`.
+`35.198.14.214` were deleted the same day. The two safety snapshots,
+`coder-server-premove-20260817` and `dev-root-premove-20260817`, were deleted
+on 2026-10-17.
 The template's `restore_snapshot` parameter is the reusable path for any
 future zone move or disaster recovery: stop workspace → snapshot the
 `coder-<id>-root` disk → change `zone` in `main.tf` → push → `coder update
