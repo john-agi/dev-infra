@@ -7,7 +7,7 @@ Tailscale. First installed October 15, 2026, alongside Herdr.
 The gcp-dev template sets it up on every workspace start with
 [`orca-server.sh`](../templates/gcp-dev/orca-server.sh), together with a
 [keep-alive](#keep-alive) that stops Coder's one-hour auto-stop from shutting
-the VM down while Orca is in use. A recreated workspace rebuilds both; only the
+the VM down while agents are working or someone is typing. A recreated workspace rebuilds both; only the
 steps under [New disk](#new-disk) are manual.
 
 - Version: 1.4.224, official `stablyai/orca` Linux amd64 deb, extracted under
@@ -68,18 +68,37 @@ before this job the VM stopped an hour after every start even while Orca was
 in use.
 
 [`workspace-keepalive`](../templates/gcp-dev/workspace-keepalive.sh) runs every
-five minutes from a systemd user timer. The workspace counts as in use when:
+five minutes from a systemd user timer. The workspace counts as in use when,
+in the last 10 minutes:
 
-- an Orca client (Mac or phone) is connected to port 6768, or
-- any Orca terminal printed output in the last 30 minutes.
+- a Claude Code or Codex session recorded work (a prompt, reply, tool call, or
+  tool result) in its log under `~/.claude/projects` or `~/.codex/sessions`, or
+- someone typed in a terminal on the VM: Orca, SSH, or tmux. Linux updates a
+  terminal's access time whenever a program reads input from it.
 
 While in use, it moves the Coder deadline to an hour from now. It never moves a
 deadline earlier, so manual extensions still work. When neither applies it
-leaves the deadline alone, and the workspace stops within about an hour.
+leaves the deadline alone, and the workspace stops 60 to 70 minutes after the
+last work.
 
-Not covered: work outside Orca, such as tmux sessions over `dev-direct`;
-extend the deadline manually for those. A terminal that prints continuously,
-or an Orca app left connected, keeps the VM running indefinitely.
+A connected Orca app and terminal output deliberately don't count. Until
+October 19 both did, and over the weekend of October 17 the VM ran from Friday
+evening to Sunday night unused:
+
+- An idle Claude Code session redraws its screen every 30 minutes, which looked
+  like output.
+- A Mac with its lid closed still wakes briefly in the background, and the Orca
+  app reconnects each time. On the charger, a stuck macOS background task held
+  those wakes for more than an hour at a time.
+
+Not covered: a job that runs for more than an hour with no agent activity or
+typing, such as an agent waiting on a long background command, and reading in
+the Orca app without typing. Extend the deadline manually for those.
+
+Connecting from Orca does not start a stopped workspace. `coder ssh` starts one
+by calling the Coder API before it connects, but Orca connects straight to the
+VM over Tailscale. Start it from the Coder dashboard or with `coder start dev`;
+Orca apps reconnect on their own within a few minutes.
 
 The template passes the workspace owner's Coder session token, which Coder
 regenerates on every start, and the install step writes it to
@@ -94,8 +113,8 @@ journalctl --user -u workspace-keepalive -n 20
 workspace-keepalive --dry-run   # report the decision without changing anything
 ```
 
-`OUTPUT_WINDOW_MINUTES` (30), `EXTEND_MINUTES` (60), and `ORCA_PORT` (6768)
-override the defaults when set in the environment.
+`WORK_WINDOW_MINUTES` (10) and `EXTEND_MINUTES` (60) override the defaults
+when set in the environment.
 
 ## New disk
 

@@ -38,7 +38,8 @@ environment exists, what is working, and what to revisit.
    reconstructing context in every cmux tab.
 3. **Workspace lifetime:** find a reliable way to keep the VM running for
    tasks longer than an hour, while retaining useful auto-stop behavior.
-   The Orca keep-alive covers work run in Orca; other work is still manual.
+   The keep-alive covers agent work and typing; long jobs without either are
+   still manual.
 4. **Automation:** connect task handoffs, approvals, notifications, and
    workspace lifetime into a repeatable flow. Phone control can follow later.
 
@@ -168,10 +169,11 @@ maintained inventory covering skills, MCP servers, plugins, and connectors.
 
 - **Current setting:** one-hour auto-stop, configured in Coder outside the
   Terraform template.
-- **Keep-alive:** a template-installed job extends the deadline while Orca
-  is in use: a client is connected or an Orca terminal printed output in
-  the last 30 minutes ([details](orca-server.md#keep-alive)). Work outside
-  Orca still needs a manual extension.
+- **Keep-alive:** a template-installed job extends the deadline while there
+  is work: a Claude Code or Codex session recorded activity, or someone typed
+  in a terminal, in the last 10 minutes
+  ([details](orca-server.md#keep-alive)). Long jobs without either still need
+  a manual extension.
 - **Sessions:** tmux is installed, but agents are not automatically started
   in it. Surviving an SSH disconnect and preventing VM shutdown are separate
   requirements.
@@ -284,3 +286,4 @@ the relevant detail section, and record meaningful changes below.
 | --- | --- |
 | 2026-09-11 | Recorded the remote-workspace decision, company-account rationale for GCP, preference for a large VM, current tools, and open workflow questions. Removed the Cursor desktop module from the template. |
 | 2026-10-17 | The template now installs the Orca remote server and a keep-alive that extends the auto-stop deadline while Orca is in use. Work outside Orca still needs manual extensions. |
+| 2026-10-19 | The keep-alive now counts only work: agent session activity and typing. Connected Orca apps and terminal output no longer count; an idle agent's screen redraws and a sleeping Mac's reconnects kept the VM running unused from Friday evening to Sunday night. |

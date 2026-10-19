@@ -32,7 +32,8 @@ that record current as the environment evolves.
   see [ADB setup and laptop migration](docs/adb.md).
 
 The workspace uses one-hour auto-stop. A template-installed keep-alive extends
-the deadline while Orca is in use; other long tasks need manual extensions.
+the deadline while Claude Code or Codex is working or someone is typing in a
+terminal; other long tasks need manual extensions.
 For unattended work,
 see [workspace lifetime and sessions](docs/coder-server.md#workspace-lifetime-and-sessions).
 

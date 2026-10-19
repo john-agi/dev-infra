@@ -175,10 +175,10 @@ Use a persistent terminal session such as tmux for work that must survive
 disconnecting cmux or closing the laptop. tmux is installed by the
 bootstrap, but agents are not automatically launched inside it. The Coder
 workspace is configured for one-hour auto-stop. The template's
-[keep-alive](orca-server.md#keep-alive) extends the deadline while an Orca
-client is connected or an Orca terminal has printed output in the last 30
-minutes. Work outside Orca, such as tmux sessions over `dev-direct`, still
-needs manual extensions. This schedule is configured in Coder, outside the
+[keep-alive](orca-server.md#keep-alive) extends the deadline while a Claude
+Code or Codex session is working or someone is typing in a terminal on the VM,
+including tmux sessions over `dev-direct`. Long jobs that run without either
+still need manual extensions. This schedule is configured in Coder, outside the
 Terraform template.
 
 Completion alerts from `slackme` do not extend the deadline or keep the

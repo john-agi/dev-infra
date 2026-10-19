@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Keeps the workspace from auto-stopping while Orca is in use:
+# Keeps the workspace from auto-stopping while work is happening on it:
 # docs/orca-server.md#keep-alive.
 # Coder extends its auto-stop deadline only for traffic through its own tunnel,
 # and Orca clients connect over Tailscale, so Coder never sees them. A systemd
-# user timer runs this every five minutes. If an Orca client is connected, or
-# an Orca terminal printed output in the last 30 minutes, it moves the Coder
-# deadline to an hour from now. It never moves a deadline earlier.
+# user timer runs this every five minutes. If a Claude Code or Codex session
+# recorded work, or someone typed in a terminal, in the last 10 minutes, it
+# moves the Coder deadline to an hour from now. It never moves a deadline
+# earlier. A connected app and screen redraws don't count: an idle agent
+# redraws its screen, and a sleeping laptop briefly reconnects.
 #
 #   workspace-keepalive [--dry-run]   check once (what the timer runs)
 #   workspace-keepalive install       install this job, its config, and the
@@ -14,8 +16,7 @@
 set -euo pipefail
 
 CONFIG="$HOME/.config/workspace-keepalive/env"
-ORCA_PORT="${ORCA_PORT:-6768}"
-OUTPUT_WINDOW_MINUTES="${OUTPUT_WINDOW_MINUTES:-30}"
+WORK_WINDOW_MINUTES="${WORK_WINDOW_MINUTES:-10}"
 EXTEND_MINUTES="${EXTEND_MINUTES:-60}"
 # Leave the deadline alone when it is already within this of the target, so
 # the API is written about once per timer run at most.
@@ -34,14 +35,14 @@ install_job() {
   [[ $0 -ef $bin ]] || install -m 755 "$0" "$bin"
   cat > "$units/workspace-keepalive.service" <<'EOF'
 [Unit]
-Description=Extend the Coder workspace deadline while Orca is in use
+Description=Extend the Coder workspace deadline while agents work or you type
 [Service]
 Type=oneshot
 ExecStart=%h/.local/bin/workspace-keepalive
 EOF
   cat > "$units/workspace-keepalive.timer" <<'EOF'
 [Unit]
-Description=Check Orca activity every five minutes
+Description=Check for work every five minutes
 [Timer]
 OnActiveSec=1min
 OnUnitActiveSec=5min
@@ -86,42 +87,78 @@ check() {
   local dry_run=${1:-}
   # shellcheck source=/dev/null
   . "$CONFIG"
-  local now reasons=() idle=()
+  local now reasons=()
   now=$(date +%s)
 
-  # Orca clients (laptop, phone) on the server port. Connections from this
-  # machine itself, such as the orca CLI, don't count.
-  local local_ips=" 127.0.0.1 ::1 $(hostname -I) " clients=0 peer ip
-  while read -r peer; do
-    ip=${peer%:*}; ip=${ip#[}; ip=${ip%]}; ip=${ip#::ffff:}
-    [[ $local_ips == *" $ip "* ]] || clients=$((clients + 1))
-  done < <(ss -Htn state established "( sport = :$ORCA_PORT )" | awk '{print $4}')
-  if (( clients )); then reasons+=("$clients Orca client connection(s)")
-  else idle+=("no Orca clients"); fi
+  # Agents: a Claude Code or Codex session log gained a timestamped entry
+  # (prompt, reply, tool call, or tool result). Idle sessions write nothing.
+  local logs=() dir agents
+  for dir in "$HOME/.claude/projects" "$HOME/.codex/sessions"; do
+    [[ -d $dir ]] && logs+=("$dir")
+  done
+  if (( ${#logs[@]} )); then
+    agents=$({ find "${logs[@]}" -name '*.jsonl' -mmin "-$WORK_WINDOW_MINUTES" -print0 \
+      2>/dev/null || true; } | python3 -c '
+import json, os, sys, time
+from datetime import datetime
 
-  # Output from any Orca terminal, such as a working agent.
-  local last_ms=0 age
-  if [[ -x $HOME/.local/bin/orca ]]; then
-    last_ms=$("$HOME/.local/bin/orca" terminal list --json --limit 1000 2>/dev/null \
-      | python3 -c '
-import json, sys
-ts = json.load(sys.stdin)["result"]["terminals"]
-print(max([t.get("lastOutputAt") or 0 for t in ts] or [0]))
-' 2>/dev/null) || last_ms=0
+now, window = time.time(), int(sys.argv[1]) * 60
+work = []
+for path in filter(None, sys.stdin.buffer.read().decode().split("\0")):
+    try:
+        with open(path, "rb") as f:
+            first = f.readline(1 << 20)
+            f.seek(max(0, os.path.getsize(path) - (1 << 20)))
+            lines = f.read().splitlines()
+    except OSError:  # removed since find listed it
+        continue
+    # Untimed lines, such as the totals Claude Code appends on exit, are
+    # bookkeeping rather than work. Some timed entries, such as API requests,
+    # have no directory; take it from the nearest entry that does.
+    at = cwd = None
+    for line in reversed(lines):
+        try:
+            entry = json.loads(line)
+            at = at or datetime.fromisoformat(entry["timestamp"].replace("Z", "+00:00")).timestamp()
+        except (ValueError, TypeError, KeyError, AttributeError):
+            continue
+        cwd = entry.get("cwd")
+        if cwd:
+            break
+    if at is None or now - at > window:
+        continue
+    try:  # Codex records its directory once, in the first line.
+        cwd = cwd or json.loads(first)["payload"]["cwd"]
+    except (ValueError, TypeError, KeyError):
+        pass
+    agent = "Codex" if "/.codex/" in path else "Claude Code"
+    work.append((at, agent, (cwd or "?").replace(os.path.expanduser("~"), "~", 1)))
+if work:
+    at, agent, cwd = max(work)
+    more = f" ({len(work)} sessions)" if len(work) > 1 else ""
+    print(f"{agent} in {cwd} {int(now - at) // 60}m ago{more}")
+' "$WORK_WINDOW_MINUTES")
+    [[ -z $agents ]] || reasons+=("$agents")
   fi
-  if (( last_ms == 0 )); then
-    idle+=("no Orca terminal output found")
-  else
-    age=$((now - last_ms / 1000))
-    if (( age <= OUTPUT_WINDOW_MINUTES * 60 )); then
-      reasons+=("terminal output $((age / 60))m ago")
-    else
-      idle+=("last terminal output $((age / 60))m ago")
-    fi
+
+  # Typing in any terminal on this machine: Orca, SSH, or tmux. Linux updates
+  # a terminal's access time whenever a program reads input from it, and
+  # programs only read when there is input.
+  local tty read_at last_read=0 last_tty="" program
+  for tty in /dev/pts/[0-9]*; do
+    [[ -O $tty ]] || continue
+    read_at=$(stat -c %X "$tty" 2>/dev/null) || continue  # closed meanwhile
+    if (( read_at > last_read )); then last_read=$read_at; last_tty=$tty; fi
+  done
+  if (( last_read && now - last_read <= WORK_WINDOW_MINUTES * 60 )); then
+    program=$(ps -t "${last_tty#/dev/}" -o stat=,comm= | awk '$1 ~ /\+/ {print $2; exit}') || true
+    reasons+=("typing in ${program:-a terminal} on ${last_tty#/dev/} $(((now - last_read) / 60))m ago")
   fi
 
   if (( ${#reasons[@]} == 0 )); then
-    echo "idle ($(join "${idle[@]}")): deadline unchanged"
+    local typed=never
+    (( last_read )) && typed="$(((now - last_read) / 60))m ago"
+    echo "idle (no agent work in ${WORK_WINDOW_MINUTES}m; last typing $typed): deadline unchanged"
     return 0
   fi
   local why
