@@ -1,6 +1,6 @@
 # Remote development: decisions and open questions
 
-Last updated: September 11, 2026. This is the central record of why this
+Last updated: October 20, 2026. This is the central record of why this
 environment exists, what is working, and what to revisit.
 
 ## At a glance
@@ -140,7 +140,15 @@ and [ADB setup](adb.md) for the operational details.
 The [template](../templates/gcp-dev/main.tf) offers N2 machines in Oregon:
 8 vCPUs / 32 GB, 16 vCPUs / 64 GB, and 32 vCPUs / 128 GB. The template
 default remains 16 / 64; my usual preference is the largest option.
-Nested virtualization supports Android emulator workloads.
+
+The template enables nested virtualization for Android emulator workloads,
+but it does not take effect: the organization enforces
+`compute.disableNestedVirtualization`, so the VM has no `vmx` CPU flag or
+`/dev/kvm`, and the emulator cannot use hardware acceleration. My account
+can read the project's policy but not change it. An organization policy
+administrator must stop enforcing the constraint for `flight-agi-443602`;
+then restart the workspace and confirm `grep -c vmx /proc/cpuinfo` is
+nonzero. Checked October 20, 2026.
 
 A separate 256 GiB root disk preserves repositories, tools, and caches
 across workspace stops and compute replacement. Snapshot restoration
@@ -287,3 +295,4 @@ the relevant detail section, and record meaningful changes below.
 | 2026-09-11 | Recorded the remote-workspace decision, company-account rationale for GCP, preference for a large VM, current tools, and open workflow questions. Removed the Cursor desktop module from the template. |
 | 2026-10-17 | The template now installs the Orca remote server and a keep-alive that extends the auto-stop deadline while Orca is in use. Work outside Orca still needs manual extensions. |
 | 2026-10-19 | The keep-alive now counts only work: agent session activity and typing. Connected Orca apps and terminal output no longer count; an idle agent's screen redraws and a sleeping Mac's reconnects kept the VM running unused from Friday evening to Sunday night. |
+| 2026-10-20 | Corrected the claim that nested virtualization supports Android emulator workloads. An organization policy overrides the template setting, so the VM has no KVM; enabling it needs an organization policy administrator. |
