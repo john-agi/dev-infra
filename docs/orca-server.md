@@ -91,9 +91,19 @@ evening to Sunday night unused:
   app reconnects each time. On the charger, a stuck macOS background task held
   those wakes for more than an hour at a time.
 
+A turn that a Claude Code scheduled task starts doesn't count on its own
+either. On the night of October 21, a coordinator session's cron job checked
+for merged PRs every 20 minutes, found nothing 30 times in a row, and kept the
+VM running into the next morning. Such a turn counts once anything else
+arrives during it, such as a typed message or an agent finishing, and agents
+it launches count through their own logs. Claude Code marks these turns with
+`scheduledTaskId` in the session log.
+
 Not covered: a job that runs for more than an hour with no agent activity or
-typing, such as an agent waiting on a long background command, and reading in
-the Orca app without typing. Extend the deadline manually for those.
+typing, such as an agent waiting on a long background command or a scheduled
+task doing long work itself rather than in agents, and reading in the Orca app
+without typing. Extend the deadline manually for those, and for scheduled
+checks that should keep running while you're away.
 
 Connecting from Orca does not start a stopped workspace. `coder ssh` starts one
 by calling the Coder API before it connects, but Orca connects straight to the

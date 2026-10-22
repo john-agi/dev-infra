@@ -6,8 +6,9 @@
 # user timer runs this every five minutes. If a Claude Code or Codex session
 # recorded work, or someone typed in a terminal, in the last 10 minutes, it
 # moves the Coder deadline to an hour from now. It never moves a deadline
-# earlier. A connected app and screen redraws don't count: an idle agent
-# redraws its screen, and a sleeping laptop briefly reconnects.
+# earlier. A connected app, screen redraws, and scheduled checks don't count:
+# an idle agent redraws its screen and can run checks on a timer, and a
+# sleeping laptop briefly reconnects.
 #
 #   workspace-keepalive [--dry-run]   check once (what the timer runs)
 #   workspace-keepalive install       install this job, its config, and the
@@ -115,17 +116,30 @@ for path in filter(None, sys.stdin.buffer.read().decode().split("\0")):
     # Untimed lines, such as the totals Claude Code appends on exit, are
     # bookkeeping rather than work. Some timed entries, such as API requests,
     # have no directory; take it from the nearest entry that does.
+    # A turn that a Claude Code scheduled task started does not count on its
+    # own: a cron job checking for merged PRs every 20 minutes kept the VM up
+    # all night. It counts once anything else arrives during it, such as a
+    # typed message or an agent finishing. Agents it launches count through
+    # their own logs.
     at = cwd = None
+    scheduled = False
     for line in reversed(lines):
         try:
             entry = json.loads(line)
             at = at or datetime.fromisoformat(entry["timestamp"].replace("Z", "+00:00")).timestamp()
         except (ValueError, TypeError, KeyError, AttributeError):
             continue
-        cwd = entry.get("cwd")
-        if cwd:
-            break
-    if at is None or now - at > window:
+        cwd = cwd or entry.get("cwd")
+        # Walk back to what started the current turn: a prompt, input queued
+        # while it ran, or a scheduled task firing before its prompt is logged.
+        if entry.get("subtype") == "scheduled_task_fire":
+            scheduled = True
+        elif "promptSource" in entry:
+            scheduled = "scheduledTaskId" in entry
+        elif (entry.get("attachment") or {}).get("type") != "queued_command":
+            continue
+        break
+    if at is None or now - at > window or scheduled:
         continue
     try:  # Codex records its directory once, in the first line.
         cwd = cwd or json.loads(first)["payload"]["cwd"]

@@ -180,8 +180,8 @@ maintained inventory covering skills, MCP servers, plugins, and connectors.
 - **Keep-alive:** a template-installed job extends the deadline while there
   is work: a Claude Code or Codex session recorded activity, or someone typed
   in a terminal, in the last 10 minutes
-  ([details](orca-server.md#keep-alive)). Long jobs without either still need
-  a manual extension.
+  ([details](orca-server.md#keep-alive)). Scheduled checks alone don't count.
+  Long jobs without either still need a manual extension.
 - **Sessions:** tmux is installed, but agents are not automatically started
   in it. Surviving an SSH disconnect and preventing VM shutdown are separate
   requirements.
@@ -296,3 +296,4 @@ the relevant detail section, and record meaningful changes below.
 | 2026-10-17 | The template now installs the Orca remote server and a keep-alive that extends the auto-stop deadline while Orca is in use. Work outside Orca still needs manual extensions. |
 | 2026-10-19 | The keep-alive now counts only work: agent session activity and typing. Connected Orca apps and terminal output no longer count; an idle agent's screen redraws and a sleeping Mac's reconnects kept the VM running unused from Friday evening to Sunday night. |
 | 2026-10-20 | Corrected the claim that nested virtualization supports Android emulator workloads. An organization policy overrides the template setting, so the VM has no KVM; enabling it needs an organization policy administrator. |
+| 2026-10-22 | The keep-alive no longer counts turns started by a Claude Code scheduled task. A coordinator's cron job checking for merged PRs every 20 minutes kept the VM running all night with nothing to do. |
