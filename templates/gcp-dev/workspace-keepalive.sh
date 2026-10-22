@@ -6,9 +6,9 @@
 # user timer runs this every five minutes. If a Claude Code or Codex session
 # recorded work, or someone typed in a terminal, in the last 10 minutes, it
 # moves the Coder deadline to an hour from now. It never moves a deadline
-# earlier. A connected app, screen redraws, and scheduled checks don't count:
-# an idle agent redraws its screen and can run checks on a timer, and a
-# sleeping laptop briefly reconnects.
+# earlier. A connected app, screen redraws, scheduled checks, and input to an
+# agent's terminal don't count: an idle agent redraws its screen and can run
+# checks on a timer, and a sleeping laptop briefly reconnects.
 #
 #   workspace-keepalive [--dry-run]   check once (what the timer runs)
 #   workspace-keepalive install       install this job, its config, and the
@@ -157,16 +157,28 @@ if work:
 
   # Typing in any terminal on this machine: Orca, SSH, or tmux. Linux updates
   # a terminal's access time whenever a program reads input from it, and
-  # programs only read when there is input.
-  local tty read_at last_read=0 last_tty="" program
+  # programs only read when there is input. Terminals running Claude Code or
+  # Codex are skipped: their logs above record what was typed, and they also
+  # read input nobody typed, such as mouse and terminal reports, whenever an
+  # Orca app reconnects.
+  local -A foreground=()
+  local tty stat comm
+  while read -r tty stat comm; do
+    [[ $stat == *+* ]] || continue
+    case $comm in
+      claude|codex) foreground[$tty]=$comm ;;
+      *) foreground[$tty]=${foreground[$tty]:-$comm} ;;
+    esac
+  done < <(ps -u "$(id -u)" -o tty=,stat=,comm=)
+  local read_at last_read=0 last_tty=""
   for tty in /dev/pts/[0-9]*; do
     [[ -O $tty ]] || continue
+    case ${foreground[${tty#/dev/}]:-} in claude|codex) continue ;; esac
     read_at=$(stat -c %X "$tty" 2>/dev/null) || continue  # closed meanwhile
     if (( read_at > last_read )); then last_read=$read_at; last_tty=$tty; fi
   done
   if (( last_read && now - last_read <= WORK_WINDOW_MINUTES * 60 )); then
-    program=$(ps -t "${last_tty#/dev/}" -o stat=,comm= | awk '$1 ~ /\+/ {print $2; exit}') || true
-    reasons+=("typing in ${program:-a terminal} on ${last_tty#/dev/} $(((now - last_read) / 60))m ago")
+    reasons+=("typing in ${foreground[${last_tty#/dev/}]:-a terminal} on ${last_tty#/dev/} $(((now - last_read) / 60))m ago")
   fi
 
   if (( ${#reasons[@]} == 0 )); then

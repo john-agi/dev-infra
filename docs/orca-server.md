@@ -73,8 +73,9 @@ in the last 10 minutes:
 
 - a Claude Code or Codex session recorded work (a prompt, reply, tool call, or
   tool result) in its log under `~/.claude/projects` or `~/.codex/sessions`, or
-- someone typed in a terminal on the VM: Orca, SSH, or tmux. Linux updates a
-  terminal's access time whenever a program reads input from it.
+- someone typed in a terminal on the VM other than one running Claude Code or
+  Codex: Orca, SSH, or tmux. Linux updates a terminal's access time whenever a
+  program reads input from it.
 
 While in use, it moves the Coder deadline to an hour from now. It never moves a
 deadline earlier, so manual extensions still work. When neither applies it
@@ -98,6 +99,11 @@ VM running into the next morning. Such a turn counts once anything else
 arrives during it, such as a typed message or an agent finishing, and agents
 it launches count through their own logs. Claude Code marks these turns with
 `scheduledTaskId` in the session log.
+
+Input to a Claude Code or Codex terminal doesn't count as typing. Their logs
+record what was typed, and they also read input nobody typed, such as mouse
+and terminal reports. The same night, the coordinator's terminal registered
+as typing five times with no prompt sent, each time an Orca app reconnected.
 
 Not covered: a job that runs for more than an hour with no agent activity or
 typing, such as an agent waiting on a long background command or a scheduled
