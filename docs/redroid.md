@@ -8,9 +8,55 @@ The actual Git remote for this infrastructure repository is
 `https://github.com/john-agi/dev-infra.git`.
 
 The default is the unmodified Redroid system image with **system apps only**.
-Setup and device startup do not install GoMail, Iris, the smoke-test APK, or
-any other additional apps. The optional app-validation commands below are
-separate from normal fleet operation.
+Setup and device startup do not install additional apps. The optional
+app-validation commands below are separate from normal fleet operation.
+
+## From a session inside the Coder VM
+
+Run commands directly in the VM terminal; no SSH tunnel is needed for local
+automation. The fleet manager is already installed at
+`~/.local/bin/redroid-fleet`. If an older shell cannot find it, use that full
+path or add `~/.local/bin` to that shell's `PATH`.
+
+```sh
+redroid-fleet status             # inspect existing devices first
+redroid-fleet start 1            # ensure device 01 is running; wait for boot
+redroid-fleet ready 1            # verify Android, ADB and package manager
+redroid-fleet adb 1 shell        # interactive Android shell; exit to return
+```
+
+Device 01 is `redroid-01`, with ADB serial `127.0.0.1:15555`. It uses the
+pinned stock Android 16 image (API 36). Fleet commands select the dedicated
+local ADB server at `127.0.0.1:5038`; the device port and ADB server port serve
+different purposes. For a runner that invokes `adb` directly, use
+`redroid-fleet run` or the subshell environment shown below, and select the
+device serial explicitly. Existing shell ADB settings may point elsewhere.
+
+`redroid-fleet start 4` ensures devices 01–04 are running. Device N uses port
+`15554 + N`; up to 20 devices are configured. Start with one and measure your
+actual workload before increasing concurrency. Twenty devices passed short
+synthetic tests; 16 or fewer retained more room for coding and builds.
+Each device has its own persistent `/data` volume and a 2-CPU / 4-GiB limit.
+Stopping, restarting or recreating a container preserves its data; `reset`
+explicitly deletes that device's data.
+
+For a long task, run this inside tmux, replacing the runner path:
+
+```sh
+redroid-fleet run --minutes 120 -- python3 /path/to/runner.py
+```
+
+This supplies the local ADB environment and maintains a bounded workspace
+keepalive while the task runs. At the time limit it terminates the task.
+Idle containers alone do not keep Coder awake, and devices must be started
+explicitly after a workspace restart.
+
+The repository on this VM is `~/dev/dev-infra`; this runbook is
+`~/dev/dev-infra/docs/redroid.md`. The installed runtime files live in
+`~/.local/share/redroid-fleet`. No setup, image pull, or template update is
+needed for ordinary use of this existing installation.
+
+## Lifecycle commands
 
 ```sh
 redroid-fleet setup              # idempotent host prerequisites; sudo required

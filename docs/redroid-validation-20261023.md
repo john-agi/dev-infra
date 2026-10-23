@@ -13,9 +13,8 @@ remote changes before editing, including the newer keepalive behavior and
 stress stage passed functionally but total host CPU peaked at 99%; it is not a
 headroom-qualified recommendation for routine work.
 These are short infrastructure tests, not a production benchmark-capacity
-claim. GoMail and Iris were separately checked for installation, launch and
-rendering on one device. Full target tasks, authentication, ARM-only APKs,
-Google services and long-duration stability remain unvalidated.
+claim. Full automation tasks, authentication, ARM-only APKs, Google services
+and long-duration stability remain unvalidated.
 
 After validation, all added apps and fleet test data were removed at the
 user's request. The results below are historical; the final live fleet uses
@@ -31,8 +30,7 @@ only the stock system image and apps, as detailed under "Evidence and operation"
 - Running properties: Android **16**, API **36**, patch **2025-06-05**,
   ABI list **x86_64,arm64-v8a**, native bridge **libnb.so**, pages **4096 bytes**.
 - Display: 720×1280, 320 dpi, 15 FPS, guest/software rendering.
-- No Play Store / Google Play Services. GoMail's `com.google.android.gm` package
-  is a benchmark clone, not an installation of Google's Gmail/Play services.
+- No Play Store / Google Play Services.
 - Official Android 17 tags were absent. The registry's substring search for
   `17` only matched the old `13.0.0_r220817` tag. Android 17's open source-build
   contribution and reported ARM issues are linked in the [runbook](redroid.md).
@@ -71,10 +69,10 @@ memory cgroup files confirmed that the limits are active.
 | Taps and typed text | Passed via UIAutomator-located controls and `input` |
 | App data persistence | Marker `fleet01-1792783208` survived forced container recreation on the same volume |
 | Networking | Native app UID resolved `example.com` and completed HTTPS/TLS with HTTP 200 |
-| Screenshots | Valid 720×1280 PNGs on every device; initial smoke and both target-app images visually inspected |
+| Screenshots | Valid 720×1280 PNGs on every device; initial smoke image visually inspected |
 | Mac access | OpenSSH tunnel + separate ADB server 5039 + scrcpy 3.3.3; H.264 recording verified with ffprobe (720×1280, 62 frames in 4.29 s) |
 | Local ADB isolation | VM server 5038; explicit serials; original Tailscale ADB env and shell files unchanged |
-| Stop / restart / logs / reset | Passed; 02–19 stopped with volumes retained, restart of 01 retained its marker and both target APKs, explicit reset removed only disposable device-20 data |
+| Stop / restart / logs / reset | Passed; 02–19 stopped with volumes retained, restart of 01 retained its marker, explicit reset removed only disposable device-20 data |
 | Child exit and lease cleanup | Exit 7 propagated; no run leases remained after completion |
 | Bounded keepalive | Active lease recognized; one-minute timeout killed its child and returned 124 |
 | Lease validation | Tests reject expired heartbeats, expired leases, PID reuse, other boots and >12-hour leases |
@@ -136,22 +134,6 @@ runner concurrency low and measure representative tasks before increasing it;
 LLM calls, larger displays, translation, video, heavier APKs and long runs can
 change the limit substantially.
 
-## Target app smoke tests
-
-| APK | Package / version | Cold launch | Observed screen |
-| --- | --- | --- | --- |
-| Benchmark GoMail | `com.google.android.gm`, 1.0.4 / code 7 | 1.031 s | Seeded inbox rendered; process alive, correct foreground activity, no crash |
-| Local Iris prod debug | `com.agiinc.androidagent.testing`, 2.2.248 / code 1 | 1.830 s | Onboarding/sign-in rendered; process alive, correct foreground activity, no crash |
-
-GoMail came from the benchmark repo's documented GCS APK location; SHA-256
-`dff6c813d8c8ecac2034ad41ccc96029c841670e168e6ea7a1bf3c90ee06ce37`.
-Iris came from `~/dev/mobile/app/build/outputs/apk/prod/debug/app-prod-debug.apk`;
-SHA-256 `af0ca7014f9b9019c129f10efaf71ea46ca5fdf78288b58022fd0fe7a53123f7`.
-Both APKs contain x86_64 libraries, so their success does not validate ARM
-translation. No credentials were entered, no messages were sent and no
-benchmark assignment worker was started. Iris Google authentication and actual
-automation tasks are not established by seeing onboarding.
-
 ## Evidence and operation
 
 Raw stage metrics, per-device timings, screenshots, UI XML, crash/event buffers,
@@ -166,9 +148,9 @@ instructions and template lifecycle are in the [fleet runbook](redroid.md).
 The live installation does not require `coder update`; applying that workspace
 build remains deferred to a planned restart because it would interrupt work.
 
-Final live state after the requested cleanup: **redroid-01 healthy at
+Verified state at completion of cleanup: **redroid-01 healthy at
 127.0.0.1:15555**, recreated with a fresh `/data` volume. `pm list packages -3`
-returns no packages: GoMail, Iris and the smoke-test app are absent. All earlier
+returned no packages, confirming system apps only. All earlier
 fleet test volumes were removed; devices 02–20 have no containers or data
 volumes and will start clean when requested. Their stable port/volume
 configuration remains available. The fleet's downloaded APK and smoke-build
@@ -176,6 +158,8 @@ caches were removed; the original mobile repository build output was preserved.
 Historical validation evidence remains available. No active fleet lease remains,
 so idle shutdown still applies. The published template already installs no apps
 and needs no change for this system-only baseline.
+This is a dated cleanup record; use `redroid-fleet status` and
+`redroid-fleet start 1` in a new VM session to check and start the device.
 
 Published and activated Coder template **`redroid-fleet-20261023`** on
 `coder.theagi.company` at 19:38 UTC. The server's Terraform import/dry-run
