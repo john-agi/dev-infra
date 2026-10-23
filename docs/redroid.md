@@ -7,14 +7,17 @@ and the template installs it as `~/.local/bin/redroid-fleet` on workspace starts
 The actual Git remote for this infrastructure repository is
 `https://github.com/john-agi/dev-infra.git`.
 
+The default is the unmodified Redroid system image with **system apps only**.
+Setup and device startup do not install GoMail, Iris, the smoke-test APK, or
+any other additional apps. The optional app-validation commands below are
+separate from normal fleet operation.
+
 ```sh
 redroid-fleet setup              # idempotent host prerequisites; sudo required
 redroid-fleet pull               # explicit pull of the reviewed digest
 redroid-fleet start 1            # start 01; wait for Android + package manager + ADB
 redroid-fleet status
 redroid-fleet adb 1 shell getprop ro.build.version.release
-redroid-fleet adb 1 install /absolute/path/app.apk
-redroid-fleet adb 1 shell am start -W -n package/.MainActivity
 redroid-fleet logs 1             # last 200 container log lines
 redroid-fleet adb 1 logcat -d -t 200   # Android logs are usually more useful
 redroid-fleet restart 1          # retain /data
@@ -170,7 +173,8 @@ unacceptable task latency. See [the validation record](redroid-validation-202610
 for the actual tested limit: 20 passed the synthetic stress test, but host CPU
 peaked at 99%; use 16 or fewer for routine work pending representative runner
 measurements. Idle container counts are not workload capacity.
-Reproduce the synthetic checks on the VM from this repository:
+Optional: reproduce the synthetic checks on the VM from this repository.
+These commands install a test APK; skip them to keep devices system-only:
 
 ```sh
 tests/redroid/smoke-app/build.sh "$HOME/.local/state/redroid-fleet/smoke-build"

@@ -17,6 +17,10 @@ claim. GoMail and Iris were separately checked for installation, launch and
 rendering on one device. Full target tasks, authentication, ARM-only APKs,
 Google services and long-duration stability remain unvalidated.
 
+After validation, all added apps and fleet test data were removed at the
+user's request. The results below are historical; the final live fleet uses
+only the stock system image and apps, as detailed under "Evidence and operation".
+
 ## Image and device properties
 
 - Official `redroid/redroid:16.0.0_64only-latest`, registry updated June 29, 2025.
@@ -162,10 +166,16 @@ instructions and template lifecycle are in the [fleet runbook](redroid.md).
 The live installation does not require `coder update`; applying that workspace
 build remains deferred to a planned restart because it would interrupt work.
 
-Final live state: **redroid-01 healthy at 127.0.0.1:15555**, 02–19 stopped with
-data retained, device 20 removed by the explicit disposable-data reset test.
-Its stable port/volume configuration remains available for the next start.
-No active fleet lease remains, so idle shutdown still applies.
+Final live state after the requested cleanup: **redroid-01 healthy at
+127.0.0.1:15555**, recreated with a fresh `/data` volume. `pm list packages -3`
+returns no packages: GoMail, Iris and the smoke-test app are absent. All earlier
+fleet test volumes were removed; devices 02–20 have no containers or data
+volumes and will start clean when requested. Their stable port/volume
+configuration remains available. The fleet's downloaded APK and smoke-build
+caches were removed; the original mobile repository build output was preserved.
+Historical validation evidence remains available. No active fleet lease remains,
+so idle shutdown still applies. The published template already installs no apps
+and needs no change for this system-only baseline.
 
 Published and activated Coder template **`redroid-fleet-20261023`** on
 `coder.theagi.company` at 19:38 UTC. The server's Terraform import/dry-run
