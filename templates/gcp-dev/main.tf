@@ -197,6 +197,28 @@ resource "coder_script" "workspace_keepalive" {
   EOT
 }
 
+# Embed the reviewed fleet files in the template without a runtime Git fetch.
+# Devices never auto-start on workspace boot. Binder is loaded before use.
+resource "coder_script" "redroid_fleet" {
+  agent_id     = coder_agent.main.id
+  display_name = "Local Redroid fleet"
+  run_on_start = true
+  script       = <<-EOT
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dest="$HOME/.local/share/redroid-fleet"
+    mkdir -p "$dest" "$HOME/.local/bin"
+    %{for name in fileset("${path.module}/redroid", "*")~}
+    base64 -d > "$dest/${name}" <<'FLEET_FILE'
+    ${filebase64("${path.module}/redroid/${name}")}
+    FLEET_FILE
+    %{endfor~}
+    chmod 755 "$dest/fleet.py" "$dest/setup-host.sh"
+    ln -sfn "$dest/fleet.py" "$HOME/.local/bin/redroid-fleet"
+    sudo -n bash "$dest/setup-host.sh"
+  EOT
+}
+
 module "code-server" {
   count    = data.coder_workspace.me.start_count
   source   = "registry.coder.com/coder/code-server/coder"
@@ -240,17 +262,17 @@ module "onepassword" {
 # addresses remain stable when a repository URL changes.
 module "git-clone" {
   for_each = {
-    mobile              = "https://github.com/agi-inc/mobile"
-    mobile-vw           = "https://github.com/agi-inc/mobile-vw"
-    mobile-research     = "https://github.com/agi-inc/mobile-research"
-    mobile-local        = "https://github.com/agi-inc/mobile-local"
-    mobile-partner      = "https://github.com/agi-inc/mobile-partner"
-    agi-backend-rust    = "https://github.com/agi-inc/agi-backend-rust"
-    eval-core           = "https://github.com/agi-inc/eval-core"
-    Android-App-Graph   = "https://github.com/john-agi/Android-App-Graph.git"
-    wearables           = "https://github.com/agi-inc/wearables.git"
-    agents              = "https://github.com/agi-inc/agents"
-    platform            = "https://github.com/agi-inc/platform"
+    mobile            = "https://github.com/agi-inc/mobile"
+    mobile-vw         = "https://github.com/agi-inc/mobile-vw"
+    mobile-research   = "https://github.com/agi-inc/mobile-research"
+    mobile-local      = "https://github.com/agi-inc/mobile-local"
+    mobile-partner    = "https://github.com/agi-inc/mobile-partner"
+    agi-backend-rust  = "https://github.com/agi-inc/agi-backend-rust"
+    eval-core         = "https://github.com/agi-inc/eval-core"
+    Android-App-Graph = "https://github.com/john-agi/Android-App-Graph.git"
+    wearables         = "https://github.com/agi-inc/wearables.git"
+    agents            = "https://github.com/agi-inc/agents"
+    platform          = "https://github.com/agi-inc/platform"
   }
   source   = "registry.coder.com/coder/git-clone/coder"
   version  = "2.0.2"

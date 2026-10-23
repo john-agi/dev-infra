@@ -1,6 +1,6 @@
 # Remote development: decisions and open questions
 
-Last updated: October 20, 2026. This is the central record of why this
+Last updated: October 23, 2026. This is the central record of why this
 environment exists, what is working, and what to revisit.
 
 ## At a glance
@@ -27,6 +27,7 @@ environment exists, what is working, and what to revisit.
 | Compute | Usually use the largest option. The savings from frequent resizing have not justified the restarts and interruption. |
 | Agents | Keep Codex and Claude Code, existing subscriptions, and the ability to switch between them. |
 | Access | Terminal and file browser are useful. VS Code desktop and code-server remain under evaluation; the Cursor desktop module is removed from the template. |
+| Android fleet | Run pinned Redroid Android 16 containers on the existing Coder VM using localhost ADB and persistent `/data`; validate representative concurrency separately from idle capacity. See [setup and measurements](redroid.md). |
 | Notifications | Keep `slackme` for task-completion alerts. It currently meets the need for phone notifications. |
 | Secrets | 1Password is implemented. Infisical is the recommended candidate to pilot; the final choice remains open. |
 
@@ -38,8 +39,8 @@ environment exists, what is working, and what to revisit.
    reconstructing context in every cmux tab.
 3. **Workspace lifetime:** find a reliable way to keep the VM running for
    tasks longer than an hour, while retaining useful auto-stop behavior.
-   The keep-alive covers agent work and typing; long jobs without either are
-   still manual.
+   The keep-alive covers agent work, typing, and bounded Redroid run leases.
+   Other unattended jobs still need a manual extension.
 4. **Automation:** connect task handoffs, approvals, notifications, and
    workspace lifetime into a repeatable flow. Phone control can follow later.
 
@@ -181,7 +182,8 @@ maintained inventory covering skills, MCP servers, plugins, and connectors.
   is work: a Claude Code or Codex session recorded activity, or someone typed
   in a terminal, in the last 10 minutes
   ([details](orca-server.md#keep-alive)). Scheduled checks alone don't count.
-  Long jobs without either still need a manual extension.
+  Bounded [Redroid runs](redroid.md) also count; other long jobs without
+  agent work or typing still need a manual extension.
 - **Sessions:** tmux is installed, but agents are not automatically started
   in it. Surviving an SSH disconnect and preventing VM shutdown are separate
   requirements.
@@ -297,3 +299,4 @@ the relevant detail section, and record meaningful changes below.
 | 2026-10-19 | The keep-alive now counts only work: agent session activity and typing. Connected Orca apps and terminal output no longer count; an idle agent's screen redraws and a sleeping Mac's reconnects kept the VM running unused from Friday evening to Sunday night. |
 | 2026-10-20 | Corrected the claim that nested virtualization supports Android emulator workloads. An organization policy overrides the template setting, so the VM has no KVM; enabling it needs an organization policy administrator. |
 | 2026-10-22 | The keep-alive no longer counts turns started by a Claude Code scheduled task, or input to Claude Code and Codex terminals, whose logs already record prompts. A coordinator's cron job checking for merged PRs every 20 minutes kept the VM running all night with nothing to do, and an Orca app's reconnects registered as typing. |
+| 2026-10-23 | Added the [local Redroid fleet](redroid.md), persistent Android data, isolated ADB and bounded run leases. The [validation record](redroid-validation-20261023.md) separates synthetic UI throughput from app and benchmark compatibility. |

@@ -6,7 +6,8 @@
 # user timer runs this every five minutes. If a Claude Code or Codex session
 # recorded work, or someone typed in a terminal, in the last 10 minutes, it
 # moves the Coder deadline to an hour from now. It never moves a deadline
-# earlier. A connected app, screen redraws, scheduled checks, and input to an
+# earlier. Bounded Redroid run leases also count (see docs/redroid.md).
+# A connected app, screen redraws, scheduled checks, and input to an
 # agent's terminal don't count: an idle agent redraws its screen and can run
 # checks on a timer, and a sleeping laptop briefly reconnects.
 #
@@ -90,6 +91,31 @@ check() {
   . "$CONFIG"
   local now reasons=()
   now=$(date +%s)
+
+  # Explicit bounded Redroid runs. Containers alone never count. Reject stale
+  # heartbeats, reused PIDs, other boots, and leases longer than 12 hours.
+  local fleet_runs
+  fleet_runs=$(python3 - <<'PYLEASE'
+import json, os, pathlib, time
+now = time.time()
+boot = pathlib.Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+count = 0
+for path in (pathlib.Path.home() / '.local/state/redroid-fleet/runs').glob('*.json'):
+    try:
+        d = json.loads(path.read_text())
+        stat = pathlib.Path(f'/proc/{int(d["pid"])}/stat')
+        start = stat.read_text().rsplit(')', 1)[1].split()[19]
+        if (stat.stat().st_uid == os.getuid() and d['boot'] == boot
+                and d['start'] == start and 0 <= now - d['heartbeat'] <= 180
+                and now < d['expires'] <= now + 12 * 3600):
+            count += 1
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        continue
+if count:
+    print(f'{count} bounded Redroid run(s)')
+PYLEASE
+)
+  [[ -z $fleet_runs ]] || reasons+=("$fleet_runs")
 
   # Agents: a Claude Code or Codex session log gained a timestamped entry
   # (prompt, reply, tool call, or tool result). Idle sessions write nothing.

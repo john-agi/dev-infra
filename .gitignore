@@ -2,3 +2,6 @@ ts-probe.crt
 ts-probe.key
 .terraform/
 *.tfstate*
+
+__pycache__/
+*.pyc

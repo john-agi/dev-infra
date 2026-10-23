@@ -165,6 +165,19 @@ up the removal when updated to that version.
 `coder update` stops a running workspace before updating it. Apply the
 template update at a planned restart so current tasks can finish first.
 
+## Local Android fleet
+
+Template version `redroid-fleet-20261023` was published and activated on
+October 23. Its fleet files and keepalive were also installed live on
+`john-agi/dev`, without a workspace update/restart.
+
+The [Redroid fleet](redroid.md) runs directly on the workspace VM with local
+ADB, persistent data, pinned Android 16 and a bounded keepalive for runs. It
+uses Binder/ashmem rather than KVM. The template ships the fleet files and
+host setup; the running workspace can receive those files without a build.
+Publishing a template version does not restart the workspace. See the
+[October 23 validation](redroid-validation-20261023.md) for live measurements.
+
 ## Workspace lifetime and sessions
 
 The template creates compute while the workspace is started and retains

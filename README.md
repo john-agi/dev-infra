@@ -28,13 +28,18 @@ that record current as the environment evolves.
     --variable project_id=flight-agi-443602
   ```
 
+- `templates/gcp-dev/redroid/` — a digest-pinned local Android fleet; see
+  [Redroid setup and commands](docs/redroid.md) and the
+  [measured validation results](docs/redroid-validation-20261023.md).
+
 - `scripts/` — Mac and workspace setup helpers for USB Android devices;
   see [ADB setup and laptop migration](docs/adb.md).
 
 The workspace uses one-hour auto-stop. A template-installed keep-alive extends
 the deadline while Claude Code or Codex is working or someone is typing in a
 terminal; other long tasks need manual extensions.
-For unattended work,
+Bounded Android runs use `redroid-fleet run --minutes N -- COMMAND`; idle
+containers do not keep the VM awake. For unattended work,
 see [workspace lifetime and sessions](docs/coder-server.md#workspace-lifetime-and-sessions).
 
 ## Deployment facts

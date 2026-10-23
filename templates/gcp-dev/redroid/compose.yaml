@@ -1,0 +1,175 @@
+# Review and change the digest explicitly; start/recreate never follows a tag.
+name: redroid-fleet
+x-device: &device
+  image: redroid/redroid@sha256:18eaf7058f1fbe17378106daa9c02936a7d293e71325db432462086854d9e9f0
+  platform: linux/amd64
+  pull_policy: never
+  privileged: true
+  cgroup_parent: redroid-fleet.slice
+  cpus: 2
+  mem_limit: 4g
+  memswap_limit: 4g
+  pids_limit: 2048
+  # Keep stopped fleets stopped through workspace restarts.
+  restart: "no"
+  stop_grace_period: 30s
+  command:
+    - androidboot.use_memfd=1
+    - androidboot.redroid_gpu_mode=guest
+    - androidboot.redroid_width=720
+    - androidboot.redroid_height=1280
+    - androidboot.redroid_dpi=320
+    - androidboot.redroid_fps=15
+  healthcheck:
+    test: ["CMD-SHELL", 'test "$$(getprop sys.boot_completed)" = 1 && test "$$(getprop init.svc.adbd)" = running']
+    interval: 15s
+    timeout: 5s
+    start_period: 120s
+    retries: 4
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+services:
+  redroid-01:
+    <<: *device
+    container_name: redroid-01
+    ports: ["127.0.0.1:15555:5555"]
+    volumes: ["data-01:/data"]
+  redroid-02:
+    <<: *device
+    container_name: redroid-02
+    ports: ["127.0.0.1:15556:5555"]
+    volumes: ["data-02:/data"]
+  redroid-03:
+    <<: *device
+    container_name: redroid-03
+    ports: ["127.0.0.1:15557:5555"]
+    volumes: ["data-03:/data"]
+  redroid-04:
+    <<: *device
+    container_name: redroid-04
+    ports: ["127.0.0.1:15558:5555"]
+    volumes: ["data-04:/data"]
+  redroid-05:
+    <<: *device
+    container_name: redroid-05
+    ports: ["127.0.0.1:15559:5555"]
+    volumes: ["data-05:/data"]
+  redroid-06:
+    <<: *device
+    container_name: redroid-06
+    ports: ["127.0.0.1:15560:5555"]
+    volumes: ["data-06:/data"]
+  redroid-07:
+    <<: *device
+    container_name: redroid-07
+    ports: ["127.0.0.1:15561:5555"]
+    volumes: ["data-07:/data"]
+  redroid-08:
+    <<: *device
+    container_name: redroid-08
+    ports: ["127.0.0.1:15562:5555"]
+    volumes: ["data-08:/data"]
+  redroid-09:
+    <<: *device
+    container_name: redroid-09
+    ports: ["127.0.0.1:15563:5555"]
+    volumes: ["data-09:/data"]
+  redroid-10:
+    <<: *device
+    container_name: redroid-10
+    ports: ["127.0.0.1:15564:5555"]
+    volumes: ["data-10:/data"]
+  redroid-11:
+    <<: *device
+    container_name: redroid-11
+    ports: ["127.0.0.1:15565:5555"]
+    volumes: ["data-11:/data"]
+  redroid-12:
+    <<: *device
+    container_name: redroid-12
+    ports: ["127.0.0.1:15566:5555"]
+    volumes: ["data-12:/data"]
+  redroid-13:
+    <<: *device
+    container_name: redroid-13
+    ports: ["127.0.0.1:15567:5555"]
+    volumes: ["data-13:/data"]
+  redroid-14:
+    <<: *device
+    container_name: redroid-14
+    ports: ["127.0.0.1:15568:5555"]
+    volumes: ["data-14:/data"]
+  redroid-15:
+    <<: *device
+    container_name: redroid-15
+    ports: ["127.0.0.1:15569:5555"]
+    volumes: ["data-15:/data"]
+  redroid-16:
+    <<: *device
+    container_name: redroid-16
+    ports: ["127.0.0.1:15570:5555"]
+    volumes: ["data-16:/data"]
+  redroid-17:
+    <<: *device
+    container_name: redroid-17
+    ports: ["127.0.0.1:15571:5555"]
+    volumes: ["data-17:/data"]
+  redroid-18:
+    <<: *device
+    container_name: redroid-18
+    ports: ["127.0.0.1:15572:5555"]
+    volumes: ["data-18:/data"]
+  redroid-19:
+    <<: *device
+    container_name: redroid-19
+    ports: ["127.0.0.1:15573:5555"]
+    volumes: ["data-19:/data"]
+  redroid-20:
+    <<: *device
+    container_name: redroid-20
+    ports: ["127.0.0.1:15574:5555"]
+    volumes: ["data-20:/data"]
+volumes:
+  data-01:
+    name: redroid-data-01
+  data-02:
+    name: redroid-data-02
+  data-03:
+    name: redroid-data-03
+  data-04:
+    name: redroid-data-04
+  data-05:
+    name: redroid-data-05
+  data-06:
+    name: redroid-data-06
+  data-07:
+    name: redroid-data-07
+  data-08:
+    name: redroid-data-08
+  data-09:
+    name: redroid-data-09
+  data-10:
+    name: redroid-data-10
+  data-11:
+    name: redroid-data-11
+  data-12:
+    name: redroid-data-12
+  data-13:
+    name: redroid-data-13
+  data-14:
+    name: redroid-data-14
+  data-15:
+    name: redroid-data-15
+  data-16:
+    name: redroid-data-16
+  data-17:
+    name: redroid-data-17
+  data-18:
+    name: redroid-data-18
+  data-19:
+    name: redroid-data-19
+  data-20:
+    name: redroid-data-20

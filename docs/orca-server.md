@@ -61,6 +61,9 @@ terminal and saved pairing still worked after an orcad service restart.
 
 ## Keep-alive
 
+The same job also honors bounded [Redroid run leases](redroid.md#isolated-adb-and-workspace-lifetime).
+Idle Android containers do not count as work.
+
 Coder stops the workspace an hour after the last activity it can see, and it
 only sees traffic through its own tunnel: `coder ssh`, the web terminal, and
 IDE connections. Orca's Tailscale connections never reach the Coder agent, so
@@ -78,9 +81,9 @@ in the last 10 minutes:
   program reads input from it.
 
 While in use, it moves the Coder deadline to an hour from now. It never moves a
-deadline earlier, so manual extensions still work. When neither applies it
-leaves the deadline alone, and the workspace stops 60 to 70 minutes after the
-last work.
+deadline earlier, so manual extensions still work. When no activity check or
+bounded Redroid lease applies, it leaves the deadline alone. Without a lease,
+the workspace stops 60 to 70 minutes after the last work.
 
 A connected Orca app and terminal output deliberately don't count. Until
 October 19 both did, and over the weekend of October 17 the VM ran from Friday
@@ -105,8 +108,9 @@ record what was typed, and they also read input nobody typed, such as mouse
 and terminal reports. The same night, the coordinator's terminal registered
 as typing five times with no prompt sent, each time an Orca app reconnected.
 
-Not covered: a job that runs for more than an hour with no agent activity or
-typing, such as an agent waiting on a long background command or a scheduled
+Not covered unless wrapped in a bounded Redroid run: a job that runs for
+more than an hour with no agent activity or typing, such as an agent waiting
+on a long background command or a scheduled
 task doing long work itself rather than in agents, and reading in the Orca app
 without typing. Extend the deadline manually for those, and for scheduled
 checks that should keep running while you're away.
