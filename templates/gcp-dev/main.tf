@@ -244,6 +244,7 @@ module "git-clone" {
     mobile-vw           = "https://github.com/agi-inc/mobile-vw"
     mobile-research     = "https://github.com/agi-inc/mobile-research"
     mobile-local        = "https://github.com/agi-inc/mobile-local"
+    mobile-partner      = "https://github.com/agi-inc/mobile-partner"
     agi-backend-rust    = "https://github.com/agi-inc/agi-backend-rust"
     eval-core           = "https://github.com/agi-inc/eval-core"
     Android-App-Graph   = "https://github.com/john-agi/Android-App-Graph.git"
