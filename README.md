@@ -31,6 +31,8 @@ that record current as the environment evolves.
 - `templates/gcp-dev/redroid/` — a digest-pinned local Android fleet; see
   [Redroid setup and commands](docs/redroid.md) and the
   [measured validation results](docs/redroid-validation-20261023.md).
+  The [sealed app baseline and recovery command](docs/redroid-baseline.md)
+  preserve the twelve-app synthetic dataset independently of the workspace disk.
 
 - `scripts/` — Mac and workspace setup helpers for USB Android devices;
   see [ADB setup and laptop migration](docs/adb.md).

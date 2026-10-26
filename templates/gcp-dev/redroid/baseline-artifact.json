@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "baseline_id": "redroid-app-baseline-v1",
+  "repository": "john-agi/dev-infra",
+  "release": "redroid-app-baseline-v1-20261026",
+  "archive": {
+    "bytes": 6541652688,
+    "sha256": "5cc69f6af90cc02855ac48051120dcc53bdd370529abbafba8467a45f55149e5"
+  },
+  "parts": [
+    {
+      "name": "app-baseline.tar.gz.part-000",
+      "bytes": 1073741824,
+      "sha256": "8e5f9af51529e3d154768b45ddb3981339ce457dfbdfcf5305460b055bcda1fa"
+    },
+    {
+      "name": "app-baseline.tar.gz.part-001",
+      "bytes": 1073741824,
+      "sha256": "d8cb71476f24fed3ec2734b7c1b9da04c1f6dae86d6cb81f4cd2d680b31812d5"
+    },
+    {
+      "name": "app-baseline.tar.gz.part-002",
+      "bytes": 1073741824,
+      "sha256": "4ab5b8df2a6b79f7348d7c10414fd258c8b274c003c1822a59c73ee8e62da1cc"
+    },
+    {
+      "name": "app-baseline.tar.gz.part-003",
+      "bytes": 1073741824,
+      "sha256": "0b560e88b81210c59627c0de0deade8978e06acca7aa3a19b24cb1e7ec4985e8"
+    },
+    {
+      "name": "app-baseline.tar.gz.part-004",
+      "bytes": 1073741824,
+      "sha256": "623dd2c9990d80de4fce889b009d3ade06fc88443b785366e4aa027910eb8060"
+    },
+    {
+      "name": "app-baseline.tar.gz.part-005",
+      "bytes": 1073741824,
+      "sha256": "e206b0dc2d5f41fe6075eae1a9ecfdd7950001a1221a9e78371f6b3661d8e1f7"
+    },
+    {
+      "name": "app-baseline.tar.gz.part-006",
+      "bytes": 99201744,
+      "sha256": "e4137d0e5bff2bfa82ba4b10e27c5147379a256d233fc117e1fd491958020f40"
+    }
+  ],
+  "inventory": {
+    "name": "package-inventory.json",
+    "bytes": 14214347,
+    "sha256": "1c13dc80818ac6dde7212cac5b4711224429ef818de85680756e0e88d0146c02"
+  },
+  "unpacked_bytes": 12195393974,
+  "entry_count": 49963,
+  "omitted_nodes": [
+    {
+      "path": "reports/golden-host-controls/1792967849826022929/volume-link",
+      "kind": "symlink",
+      "target": "/home/john-agi/.local/state/redroid-fleet/app-baseline/reports/golden-host-controls/1792967849826022929/fabricated-docker-root/volumes/redroid-data-18/_data",
+      "reason": "Nonportable negative-control symlink"
+    },
+    {
+      "path": "reports/golden-host-controls/1792967849826022929/fabricated-docker-root/volumes/redroid-data-18/_data/android-link",
+      "kind": "symlink",
+      "target": "/data/user/0/example",
+      "reason": "Nonportable negative-control symlink"
+    },
+    {
+      "path": "reports/golden-host-controls/1792967849826022929/fabricated-docker-root/volumes/redroid-data-18/_data/fifo",
+      "mode": 4480,
+      "reason": "Special node; stored as metadata, never opened"
+    },
+    {
+      "path": "reports/golden-host-controls/1792967849826022929/fabricated-docker-root/volumes/redroid-data-19/_data/android-link",
+      "kind": "symlink",
+      "target": "/data/user/0/example",
+      "reason": "Nonportable negative-control symlink"
+    },
+    {
+      "path": "reports/golden-host-controls/1792967849826022929/fabricated-docker-root/volumes/redroid-data-19/_data/fifo",
+      "mode": 4480,
+      "reason": "Special node; stored as metadata, never opened"
+    }
+  ],
+  "seals": {
+    "manifest.json": {
+      "bytes": 13199,
+      "sha256": "6ec62d06a37d860da2269179dd8171bbba68324c125d0931727ff0e0ba7f0d79"
+    },
+    "baseline-release.json": {
+      "bytes": 5257,
+      "sha256": "b0582c69be688e1929c5a66dd41ffb9de041fe19c9a268d65a37d36e00fe4b2a"
+    },
+    "seals/v1-final.json": {
+      "bytes": 2220001,
+      "sha256": "267f479b05b602585a0c83a4e0d18911cd8891817ab59599c078a5b633cc6f34"
+    },
+    "seals/v1-evidence.sha256": {
+      "bytes": 1579195,
+      "sha256": "6d437d3f67be32b0bd209cee75a1769ffe387e4a5d309592b841d2660aceb669"
+    },
+    "golden/images/v1/manifest.json": {
+      "bytes": 22357,
+      "sha256": "264f81599bf7189794035f80512b0f9e7b704fd1e0ba24e9aa993a61219c29c7"
+    }
+  },
+  "original_operator_path": "/home/john-agi/.local/state/redroid-fleet/app-baseline",
+  "original_coordination_path": "/home/john-agi/dev/Android-App-Graph/.claude/worktrees/coord-57/.coord",
+  "scope": "Frozen setup package and regular-file history captured in package-inventory.json; subsequent live-run additions are outside this checkpoint. Not a current-device snapshot. Device14 later native handback did not renew private-state acceptance."
+}

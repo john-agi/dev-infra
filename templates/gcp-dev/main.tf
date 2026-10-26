@@ -213,8 +213,9 @@ resource "coder_script" "redroid_fleet" {
     ${filebase64("${path.module}/redroid/${name}")}
     FLEET_FILE
     %{endfor~}
-    chmod 755 "$dest/fleet.py" "$dest/setup-host.sh"
+    chmod 755 "$dest/fleet.py" "$dest/setup-host.sh" "$dest/baseline.py"
     ln -sfn "$dest/fleet.py" "$HOME/.local/bin/redroid-fleet"
+    ln -sfn "$dest/baseline.py" "$HOME/.local/bin/redroid-baseline"
     sudo -n bash "$dest/setup-host.sh"
   EOT
 }

@@ -11,6 +11,12 @@ The default is the unmodified Redroid system image with **system apps only**.
 Setup and device startup do not install additional apps. The optional
 app-validation commands below are separate from normal fleet operation.
 
+The twelve-app synthetic baseline is preserved separately as a sealed cold data
+archive, APK inventory, seed recipes and validation history in a private GitHub
+release. See [baseline backup and recovery](redroid-baseline.md). The template
+installs `redroid-baseline`, a host-only download and integrity checker; it never
+starts, resets, installs apps on, or restores an Android device at startup.
+
 ## From a session inside the Coder VM
 
 Run commands directly in the VM terminal; no SSH tunnel is needed for local
