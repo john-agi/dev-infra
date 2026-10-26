@@ -1,6 +1,6 @@
 # Remote development: decisions and open questions
 
-Last updated: October 23, 2026. This is the central record of why this
+Last updated: October 24, 2026. This is the central record of why this
 environment exists, what is working, and what to revisit.
 
 ## At a glance
@@ -151,9 +151,17 @@ administrator must stop enforcing the constraint for `flight-agi-443602`;
 then restart the workspace and confirm `grep -c vmx /proc/cpuinfo` is
 nonzero. Checked October 20, 2026.
 
-A separate 256 GiB root disk preserves repositories, tools, and caches
+A separate root disk preserves repositories, tools, and caches
 across workspace stops and compute replacement. Snapshot restoration
 supports recovery and region moves.
+
+The template now provisions 512 GiB (increased from 256 GiB on October 24,
+2026) to accommodate build caches and agent worktrees. Existing disks need
+an in-place expansion and filesystem verification; publishing the template
+alone does not resize a running workspace's disk.
+The live `john-agi/dev` disk and ext4 filesystem were expanded online to
+512 GiB on October 24, without restarting the workspace. Template version
+`disk-512gib-20261024` is published and active for subsequent builds.
 
 | Purpose | Current tools |
 | --- | --- |

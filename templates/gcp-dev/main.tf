@@ -94,7 +94,7 @@ data "coder_parameter" "restore_snapshot" {
 resource "google_compute_disk" "root" {
   name     = "coder-${data.coder_workspace.me.id}-root"
   type     = "pd-balanced"
-  size     = 256
+  size     = 512
   zone     = local.zone
   image    = data.coder_parameter.restore_snapshot.value == "" ? "ubuntu-os-cloud/ubuntu-2404-lts-amd64" : null
   snapshot = data.coder_parameter.restore_snapshot.value == "" ? null : data.coder_parameter.restore_snapshot.value
