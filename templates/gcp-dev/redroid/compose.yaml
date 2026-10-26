@@ -21,7 +21,7 @@ x-device: &device
     - androidboot.redroid_dpi=320
     - androidboot.redroid_fps=15
   healthcheck:
-    test: ["CMD-SHELL", 'test "$$(getprop sys.boot_completed)" = 1 && test "$$(getprop init.svc.adbd)" = running']
+    test: ["CMD-SHELL", 'test "$$(getprop sys.boot_completed)" = 1 && test "$$(getprop init.svc.adbd)" = running && window=$$(dumpsys -t 2 window windows 2>&1) && case "$$window" in *"DUMP TIMEOUT"*) printf "%s\n" "$$window"; exit 1;; "WINDOW MANAGER WINDOWS (dumpsys window windows)"*) true;; *) printf "%s\n" "$$window"; exit 1;; esac']
     interval: 15s
     timeout: 5s
     start_period: 120s
