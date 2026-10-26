@@ -85,7 +85,7 @@ itself supports any destination.
 
 ## What the release establishes
 
-At the October 26, 2026 setup handoff, all20 Android16/API36 devices passed all12
+At the October 26, 2026 setup handoff, all 20 Android 16/API 36 devices passed all 12
 required apps: **240 pass, 0 fail, 0 blocked**. The package records exact APK
 versions/hashes and equivalent synthetic content, native list/detail/search and
 saved-state checks, repeat provisioning, repeated cold restore, restart,
@@ -106,7 +106,7 @@ containers and private volumes are distinct. Per-app SSAID enumeration was
 unavailable. These limits are documented in the sealed reports.
 
 This is a **historical release**, not a claim that live devices remain unchanged.
-Device14 subsequently completed a separate Files replay. Public fixtures were
+Device 14 subsequently completed a separate Files replay. Public fixtures were
 reported unchanged and the device released on Home, but private app-state equality
 was not established. That handback does not renew whole-baseline acceptance.
 No device actions, graph experiments or model calls are part of package backup

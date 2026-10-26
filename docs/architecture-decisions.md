@@ -1,6 +1,6 @@
 # Remote development: decisions and open questions
 
-Last updated: October 24, 2026. This is the central record of why this
+Last updated: October 26, 2026. This is the central record of why this
 environment exists, what is working, and what to revisit.
 
 ## At a glance
@@ -28,6 +28,7 @@ environment exists, what is working, and what to revisit.
 | Agents | Keep Codex and Claude Code, existing subscriptions, and the ability to switch between them. |
 | Access | Terminal and file browser are useful. VS Code desktop and code-server remain under evaluation; the Cursor desktop module is removed from the template. |
 | Android fleet | Run pinned Redroid Android 16 containers on the existing Coder VM using localhost ADB and persistent `/data`; validate representative concurrency separately from idle capacity. See [setup and measurements](redroid.md). |
+| App baseline | Preserve the sealed twelve-app baseline in a private, versioned GitHub release. The template installs a hash-pinned recovery command; downloading or restoring device content remains explicit. See [backup and recovery](redroid-baseline.md). |
 | Notifications | Keep `slackme` for task-completion alerts. It currently meets the need for phone notifications. |
 | Secrets | 1Password is implemented. Infisical is the recommended candidate to pilot; the final choice remains open. |
 
@@ -161,7 +162,11 @@ an in-place expansion and filesystem verification; publishing the template
 alone does not resize a running workspace's disk.
 The live `john-agi/dev` disk and ext4 filesystem were expanded online to
 512 GiB on October 24, without restarting the workspace. Template version
-`disk-512gib-20261024` is published and active for subsequent builds.
+`disk-512gib-20261024` introduced that change. Its successor,
+`redroid-baseline-20261026`, keeps the disk size and adds the host-only
+`redroid-baseline` recovery command and pinned artifact catalog. It is active
+for subsequent builds; publishing it does not restart existing workspaces
+or change their devices.
 
 | Purpose | Current tools |
 | --- | --- |
