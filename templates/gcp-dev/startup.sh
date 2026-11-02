@@ -73,12 +73,133 @@ ensure_coder_cli() {
     mv "$HOME/.local/bin/coder.download" "$HOME/.local/bin/coder"
 }
 
+# --- Workspace CLIs and libraries ----------------------------------------------
+# Each check is cheap, so these also run on bootstrapped disks. User-local tools
+# go to ~/.local/bin, which the startup environment does not put on PATH, so
+# they are checked by full path.
+
+# --- cloudflared (https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
+# Official release binary in ~/.local/bin: the `mini-cloudflare` SSH host
+# (docs/new-disk-checklist.md) runs it by this absolute path.
+ensure_cloudflared() {
+  if [ ! -x "$HOME/.local/bin/cloudflared" ]; then
+    mkdir -p "$HOME/.local/bin"
+    curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
+      -o "$HOME/.local/bin/cloudflared.download"
+    chmod 755 "$HOME/.local/bin/cloudflared.download"
+    mv "$HOME/.local/bin/cloudflared.download" "$HOME/.local/bin/cloudflared"
+  fi
+}
+
+# --- sops (https://github.com/getsops/sops/releases/tag/v3.13.3) ---------------
+# Release binary, checked against the release's checksums file.
+ensure_sops() {
+  local version=3.13.3
+  local sha256=e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b
+  if [ ! -x "$HOME/.local/bin/sops" ]; then
+    mkdir -p "$HOME/.local/bin"
+    curl -fsSL "https://github.com/getsops/sops/releases/download/v$version/sops-v$version.linux.amd64" \
+      -o "$HOME/.local/bin/sops.download"
+    echo "$sha256  $HOME/.local/bin/sops.download" | sha256sum -c -
+    chmod 755 "$HOME/.local/bin/sops.download"
+    mv "$HOME/.local/bin/sops.download" "$HOME/.local/bin/sops"
+  fi
+}
+
+# --- Ubuntu packages -------------------------------------------------------------
+# age (https://github.com/FiloSottile/age#installation) decrypts sops files;
+# libssl-dev builds OpenSSL-linked Rust crates; fuse3 provides FUSE mounts.
+ensure_apt_packages() {
+  local pkg missing=()
+  for pkg in age libssl-dev fuse3; do
+    dpkg -s "$pkg" > /dev/null 2>&1 || missing+=("$pkg")
+  done
+  if [ "${#missing[@]}" -gt 0 ]; then
+    sudo DEBIAN_FRONTEND=noninteractive apt-get update -y
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing[@]}"
+  fi
+}
+
+# --- ngrok (https://ngrok.com/downloads/linux) -----------------------------------
+ensure_ngrok() {
+  if ! dpkg -s ngrok > /dev/null 2>&1; then
+    curl -sSL https://ngrok-agent.s3.amazonaws.com/ngrok.asc \
+      | sudo tee /etc/apt/trusted.gpg.d/ngrok.asc > /dev/null
+    echo "deb https://ngrok-agent.s3.amazonaws.com bookworm main" \
+      | sudo tee /etc/apt/sources.list.d/ngrok.list > /dev/null
+    sudo DEBIAN_FRONTEND=noninteractive apt-get update -y
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ngrok
+  fi
+}
+
+# --- Braintrust CLI (https://github.com/braintrustdata/bt#install) -------------
+# ~/.local/bin is already on PATH through ~/.bashrc, so the installer leaves
+# shell profiles alone.
+ensure_bt() {
+  if [ ! -x "$HOME/.local/bin/bt" ]; then
+    curl -fsSL https://bt.dev/cli/install.sh | bash -s -- --no-modify-path
+  fi
+}
+
+# --- Blacksmith CLI (https://docs.blacksmith.sh/blacksmith-cli/overview) -------
+# The installer picks ~/.local/bin when it exists; the CLI updates itself.
+# With that directory on PATH the installer leaves ~/.bashrc alone (it already
+# has the PATH entry).
+ensure_blacksmith() {
+  if [ ! -x "$HOME/.local/bin/blacksmith" ]; then
+    mkdir -p "$HOME/.local/bin"
+    curl -fsSL https://get.blacksmith.sh | PATH="$HOME/.local/bin:$PATH" sh
+  fi
+}
+
+# --- pnpm via Corepack (https://pnpm.io/installation#using-corepack) -----------
+# Corepack ships with the NodeSource Node.js 24 below; shims go to ~/.local/bin
+# so no root-owned global state is needed.
+ensure_pnpm() {
+  if [ ! -e "$HOME/.local/bin/pnpm" ]; then
+    mkdir -p "$HOME/.local/bin"
+    corepack enable --install-directory "$HOME/.local/bin" pnpm
+  fi
+}
+
+# --- detect-secrets (https://github.com/Yelp/detect-secrets#installation) ------
+# Installed as an isolated uv tool (https://docs.astral.sh/uv/guides/tools/).
+ensure_detect_secrets() {
+  if [ ! -x "$HOME/.local/bin/detect-secrets" ]; then
+    "$HOME/.local/bin/uv" tool install detect-secrets
+  fi
+}
+
+# --- agent-browser (https://github.com/vercel-labs/agent-browser#linux-dependencies)
+# Agents run agent-browser through npx. `install --with-deps` downloads Chrome
+# for Testing to ~/.agent-browser/browsers and apt-installs the libraries it
+# needs (libgbm1, libnss3, libatk*, libcups2t64, libpango, fonts-liberation...).
+ensure_agent_browser() {
+  if [ ! -d "$HOME/.agent-browser/browsers" ] || ! dpkg -s libgbm1 > /dev/null 2>&1; then
+    npx -y agent-browser install --with-deps
+  fi
+}
+
+# Needs Node.js and uv, so fresh disks call it after installing them.
+ensure_workspace_tools() {
+  ensure_apt_packages
+  ensure_cloudflared
+  ensure_sops
+  ensure_ngrok
+  ensure_bt
+  ensure_blacksmith
+  ensure_pnpm
+  ensure_detect_secrets
+  ensure_agent_browser
+}
+
 BOOTSTRAP_VERSION=5
 MARKER="$HOME/.bootstrap-done"
 if [ -f "$MARKER" ] && [ "$(cat "$MARKER")" = "$BOOTSTRAP_VERSION" ]; then
   ensure_sentry_cli
   ensure_terraform
   ensure_coder_cli || echo "warning: Coder CLI not updated"
+  ensure_workspace_tools
   echo "bootstrap v$BOOTSTRAP_VERSION already done; skipping"
   exit 0
 fi
@@ -215,11 +336,13 @@ sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
 
 # --- Tailscale (https://tailscale.com/download/linux) -------------------------
 # For reaching Android test devices (ADB) on the tailnet. Coder's serving
-# path uses the public access URL; direct SSH uses GCP IAP (docs/coder-server.md).
+# path uses the public access URL.
 # Join manually with `sudo tailscale up` + browser auth if this disk has no
 # Tailscale state. Ordinary workspace restarts retain state on the root disk.
 # Configure the Mac's ADB endpoint separately using docs/adb.md.
 curl -fsSL https://tailscale.com/install.sh | sh
+
+ensure_workspace_tools
 
 # --- Persist env for interactive shells ---------------------------------------
 # Machine-local SDK paths only. Application secrets use the integration in
