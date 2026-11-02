@@ -28,7 +28,7 @@ variable "op_token" {
 }
 
 locals {
-  zone = "us-west1-a"
+  zone = "southamerica-east1-a"
   # Ensure Coder username is a valid Linux username
   linux_user = lower(substr(data.coder_workspace_owner.me.name, 0, 32))
   # Vanta requires environment/owner/project/dataclassification/application

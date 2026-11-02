@@ -16,7 +16,7 @@ quick summary, current decisions, and expandable supporting detail.
 ## Layout
 
 - `templates/gcp-dev/` — the Coder workspace template. One configurable N2
-  VM per workspace in `us-west1-a` (Oregon), with full-root-disk persistence.
+  VM per workspace in `southamerica-east1-a` (São Paulo), with full-root-disk persistence.
   A one-shot ephemeral `restore_snapshot` parameter seeds
   the root disk from a GCE snapshot when the disk is (re)created (region
   moves, disaster recovery). Pushed with:
@@ -54,7 +54,7 @@ The template also sets up an Orca remote server and its
 keep-alive on every start; see [Orca server operations](docs/orca-server.md).
 
 - Control plane: `coder-server` VM (e2-medium) in `flight-agi-443602`,
-  zone `us-west1-a`, systemd service `coder`, config at
+  zone `southamerica-east1-a`, systemd service `coder`, config at
   `/etc/coder.d/coder.env`, embedded Postgres.
 - Access URL: `https://coder.theagi.company` (static IP + Cloudflare DNS +
   Caddy/Let's Encrypt). The template's enabled
