@@ -80,9 +80,10 @@ start; `dev` ran agent 2.37.4 after an auto-stop and restart the same night.
 Pre-upgrade recovery copies:
 
 - GCE disk snapshot: `coder-server-pre-2374-20261017`, stored in `us-west1`,
-  source disk `coder-server`, with the VM's labels.
+  source disk `coder-server`, with the VM's labels. Deleted
+  2026-11-02 after the 2.37.9 upgrade.
 - On the VM: `/var/backups/coder/pre-2.37.4-20261017-6bv2d4/` (root-only),
-  same layout as the previous backup below.
+  same layout as the previous backup below. Deleted 2026-11-02.
 
 **2026-09-11 — upgraded Coder 2.35.3 → 2.36.5 (stable).** Installed the
 official `coder_2.36.5_linux_amd64.deb` after verifying its published SHA-256.
@@ -102,7 +103,7 @@ Pre-upgrade recovery copies:
   containing verified `coder-state.tar.gz`, checksum, archive index, and
   original configuration checksums. The archive includes the embedded
   PostgreSQL data under `/home/coder/.config/coderv2`, Coder/Caddy settings,
-  systemd unit, and old Coder binary.
+  systemd unit, and old Coder binary. Deleted 2026-11-02.
 
 Recovery requires the matching pre-upgrade database and binary; do not
 downgrade just the package after database migrations. Review these backups
