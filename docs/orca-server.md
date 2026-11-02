@@ -2,7 +2,7 @@
 
 Orca runs as a remote server on the Coder workspace VM, so agents keep running
 when the laptop sleeps. The Mac and phone Orca apps connect to it over
-Tailscale. First installed October 15, 2026, alongside Herdr.
+Tailscale.
 
 The gcp-dev template sets it up on every workspace start with
 [`orca-server.sh`](../templates/gcp-dev/orca-server.sh), together with a
@@ -55,9 +55,7 @@ terminal without `--no-pairing`, and use the printed link. For the phone, add
 Then stop that foreground server and start the service again. Each client
 keeps its own revocable grant.
 
-The Mac is paired as **Coder VM**. Verification from the Mac created a remote
-terminal, read its hostname and clean Git status, then confirmed the same
-terminal and saved pairing still worked after an orcad service restart.
+The Mac is paired as **Coder VM**.
 
 ## Keep-alive
 
@@ -67,8 +65,8 @@ Idle Android containers do not count as work.
 Coder stops the workspace an hour after the last activity it can see, and it
 only sees traffic through its own tunnel: `coder ssh`, the web terminal, and
 IDE connections. Orca's Tailscale connections never reach the Coder agent, so
-before this job the VM stopped an hour after every start even while Orca was
-in use.
+without this job the VM would stop an hour after every start even while Orca
+is in use.
 
 [`workspace-keepalive`](../templates/gcp-dev/workspace-keepalive.sh) runs every
 five minutes from a systemd user timer. The workspace counts as in use when,
@@ -85,28 +83,25 @@ deadline earlier, so manual extensions still work. When no activity check or
 bounded Redroid lease applies, it leaves the deadline alone. Without a lease,
 the workspace stops 60 to 70 minutes after the last work.
 
-A connected Orca app and terminal output deliberately don't count. Until
-October 19 both did, and over the weekend of October 17 the VM ran from Friday
-evening to Sunday night unused:
+A connected Orca app and terminal output deliberately don't count, because
+both happen with nobody working:
 
-- An idle Claude Code session redraws its screen every 30 minutes, which looked
+- An idle Claude Code session redraws its screen every 30 minutes, which looks
   like output.
 - A Mac with its lid closed still wakes briefly in the background, and the Orca
-  app reconnects each time. On the charger, a stuck macOS background task held
-  those wakes for more than an hour at a time.
+  app reconnects each time. On the charger, a stuck macOS background task can
+  hold those wakes for more than an hour at a time.
 
 A turn that a Claude Code scheduled task starts doesn't count on its own
-either. On the night of October 21, a coordinator session's cron job checked
-for merged PRs every 20 minutes, found nothing 30 times in a row, and kept the
-VM running into the next morning. Such a turn counts once anything else
+either; otherwise a cron job polling for work (say, checking for merged PRs
+every 20 minutes) would keep the VM running all night. Such a turn counts once anything else
 arrives during it, such as a typed message or an agent finishing, and agents
 it launches count through their own logs. Claude Code marks these turns with
 `scheduledTaskId` in the session log.
 
 Input to a Claude Code or Codex terminal doesn't count as typing. Their logs
 record what was typed, and they also read input nobody typed, such as mouse
-and terminal reports. The same night, the coordinator's terminal registered
-as typing five times with no prompt sent, each time an Orca app reconnected.
+and terminal reports, for example each time an Orca app reconnects.
 
 Not covered unless wrapped in a bounded Redroid run: a job that runs for
 more than an hour with no agent activity or typing, such as an agent waiting
@@ -138,7 +133,8 @@ when set in the environment.
 
 ## New disk
 
-After a workspace is recreated or restored onto a new disk:
+After a workspace is recreated or restored onto a new disk (also listed in
+the [new-disk checklist](new-disk-checklist.md)):
 
 1. Join Tailscale with `sudo tailscale up` and browser sign-in. Until then the
    installer skips the Orca server without failing the workspace start.

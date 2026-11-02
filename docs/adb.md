@@ -15,8 +15,8 @@ This enables ADB device control for peers permitted by the tailnet policy.
 The laptop must remain awake and connected to Tailscale, with ADB running
 and the USB device authorized for debugging. No SSH tunnel or additional
 macOS login service is installed.
-This Tailscale connection is for ADB. Terminal sessions use the
-[direct SSH path through GCP IAP](coder-server.md#direct-ssh-bypass-dev-direct).
+This Tailscale connection is for ADB. Terminal sessions use
+[Coder's SSH](coder-server.md#connecting-to-the-workspace).
 
 ## Setup or laptop migration
 
@@ -82,11 +82,3 @@ To stop sharing ADB on a Mac:
 ```sh
 tailscale serve --tcp=5037 off
 ```
-
-## Migration record
-
-2026-09-09: migrated `john-agi/dev` from
-`johns-personal-macbook-pro.tail7b2361.ts.net:5037` to direct ADB on
-`johns-macbook-pro-2.tail7b2361.ts.net:5037` (`100.106.171.61`), with the
-user's approval. Removed the temporary `coder-adb-tunnel` helper and its
-`company.theagi.coder-adb` LaunchAgent.

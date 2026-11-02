@@ -1,12 +1,12 @@
 # Remote development: decisions and open questions
 
-Last updated: October 26, 2026. This is the central record of why this
-environment exists, what is working, and what to revisit.
+This is the central record of why this environment exists, what is working,
+and what to revisit.
 
 ## At a glance
 
 - **Decision:** run Codex and Claude Code in a persistent Coder workspace
-  on GCP; connect from the laptop through cmux and SSH.
+  on GCP; connect from the laptop over SSH through Coder.
 - **Motivation:** close and secure the laptop while agents continue,
   reduce heat and battery use, and give builds more CPU and memory.
 - **Practical choices:** GCP was already connected to the company account.
@@ -26,7 +26,7 @@ environment exists, what is working, and what to revisit.
 | Cloud | GCP uses the existing company account and setup. This started as an experiment; cheaper alternatives can be revisited. |
 | Compute | Usually use the largest option. The savings from frequent resizing have not justified the restarts and interruption. |
 | Agents | Keep Codex and Claude Code, existing subscriptions, and the ability to switch between them. |
-| Access | Terminal and file browser are useful. VS Code desktop and code-server remain under evaluation; the Cursor desktop module is removed from the template. |
+| Access | Terminal and file browser are useful. VS Code desktop and code-server remain under evaluation. |
 | Android fleet | Run pinned Redroid Android 16 containers on the existing Coder VM using localhost ADB and persistent `/data`; validate representative concurrency separately from idle capacity. See [setup and measurements](redroid.md). |
 | App baseline | Preserve the sealed twelve-app baseline in a private, versioned GitHub release. The template installs a hash-pinned recovery command; downloading or restoring device content remains explicit. See [backup and recovery](redroid-baseline.md). |
 | Notifications | Keep `slackme` for task-completion alerts. It currently meets the need for phone notifications. |
@@ -37,7 +37,7 @@ environment exists, what is working, and what to revisit.
 1. **Secrets and configuration:** establish one company-wide way to fetch
    application secrets across development, CI, and production.
 2. **Agent coordination:** track tasks and requests for attention without
-   reconstructing context in every cmux tab.
+   reconstructing context in every terminal tab.
 3. **Workspace lifetime:** find a reliable way to keep the VM running for
    tasks longer than an hour, while retaining useful auto-stop behavior.
    The keep-alive covers agent work, typing, and bounded Redroid run leases.
@@ -122,9 +122,8 @@ continuity across those changes and control over the surrounding tools.
 - **Files persist; processes do not survive shutdown.** Terminal sessions
   must survive client disconnects, and the VM deadline must cover the task.
 - **More compute creates more coordination work:** 10–20 agents are easy
-  to start, but tracking them and answering each one requires attention.
-  cmux tab notifications help locate activity; they do not eliminate the
-  cost of switching context.
+  to start, but tracking them and answering each one requires attention
+  and context switching.
 - **USB devices remain a laptop dependency:** the Mac must stay awake,
   connected to Tailscale, and running ADB while sharing an attached device.
   Remote agents and builds can otherwise continue independently.
@@ -150,36 +149,30 @@ but it does not take effect: the organization enforces
 can read the project's policy but not change it. An organization policy
 administrator must stop enforcing the constraint for `flight-agi-443602`;
 then restart the workspace and confirm `grep -c vmx /proc/cpuinfo` is
-nonzero. Checked October 20, 2026.
+nonzero.
 
 A separate root disk preserves repositories, tools, and caches
 across workspace stops and compute replacement. Snapshot restoration
 supports recovery and region moves.
 
-The template now provisions 512 GiB (increased from 256 GiB on October 24,
-2026) to accommodate build caches and agent worktrees. Existing disks need
-an in-place expansion and filesystem verification; publishing the template
-alone does not resize a running workspace's disk.
-The live `john-agi/dev` disk and ext4 filesystem were expanded online to
-512 GiB on October 24, without restarting the workspace. Template version
-`disk-512gib-20261024` introduced that change. Its successor,
-`redroid-baseline-20261026`, keeps the disk size and adds the host-only
-`redroid-baseline` recovery command and pinned artifact catalog. It is active
-for subsequent builds; publishing it does not restart existing workspaces
-or change their devices.
+The template provisions a 512 GiB root disk for build caches and agent
+worktrees. Changing the size in the template does not resize an existing
+disk; that needs an in-place disk and filesystem expansion.
 
 | Purpose | Current tools |
 | --- | --- |
 | Coding agents | Codex CLI and Claude Code |
-| Access | cmux over SSH through GCP IAP; Coder terminal, VS Code desktop, code-server, file browser, and tmux |
+| Access | `coder ssh` and OpenSSH via `coder config-ssh`; Coder terminal, VS Code desktop, code-server, file browser, and tmux |
 | Repository operations | Git, GitHub CLI, Coder GitHub external authentication, and repository cloning |
-| Cloud/service operations | Google Cloud, Neon, Vercel, and Sentry CLIs; Terraform |
-| Build environment | JDK 21, Android SDK, Node.js, uv, Rust, Docker, and base build tools |
+| Cloud/service operations | Google Cloud, Neon, Vercel, Sentry, Braintrust (`bt`), and Blacksmith CLIs; Terraform; cloudflared and ngrok |
+| Build environment | JDK 21, Android SDK, Node.js with pnpm, uv, Rust, Docker, base build tools, libssl-dev, and fuse3 |
+| Browser automation | agent-browser (via `npx`) with its Chrome for Testing and system libraries |
 | Android devices | ADB through Tailscale to the Mac |
-| Secrets and notifications | 1Password integration and the `slackme` helper |
+| Secrets and notifications | 1Password integration, sops and age, detect-secrets, and the `slackme` helper |
 
-The [bootstrap](../templates/gcp-dev/startup.sh) records the installation
-baseline. Authentication and agent-specific configuration still need a
+The [bootstrap](../templates/gcp-dev/startup.sh) installs all of these; the
+[new-disk checklist](new-disk-checklist.md) lists the logins and keys it
+cannot. Authentication and agent-specific configuration still need a
 maintained inventory covering skills, MCP servers, plugins, and connectors.
 
 </details>
@@ -281,8 +274,6 @@ command-line development, and controlled release jobs.
   would need a separate broker design, an idea explored through IronClaw.
 - **Repository rule:** secret values do not belong in this repository.
 
-Vendor capabilities above were checked September 11, 2026.
-
 ### Proposed pilot before choosing
 
 | Path | Evidence needed |
@@ -302,14 +293,5 @@ the same application secrets.
 
 ## Updating this memo
 
-Keep the summary and decision table current. Add rationale and evidence to
-the relevant detail section, and record meaningful changes below.
-
-| Date | Update |
-| --- | --- |
-| 2026-09-11 | Recorded the remote-workspace decision, company-account rationale for GCP, preference for a large VM, current tools, and open workflow questions. Removed the Cursor desktop module from the template. |
-| 2026-10-17 | The template now installs the Orca remote server and a keep-alive that extends the auto-stop deadline while Orca is in use. Work outside Orca still needs manual extensions. |
-| 2026-10-19 | The keep-alive now counts only work: agent session activity and typing. Connected Orca apps and terminal output no longer count; an idle agent's screen redraws and a sleeping Mac's reconnects kept the VM running unused from Friday evening to Sunday night. |
-| 2026-10-20 | Corrected the claim that nested virtualization supports Android emulator workloads. An organization policy overrides the template setting, so the VM has no KVM; enabling it needs an organization policy administrator. |
-| 2026-10-22 | The keep-alive no longer counts turns started by a Claude Code scheduled task, or input to Claude Code and Codex terminals, whose logs already record prompts. A coordinator's cron job checking for merged PRs every 20 minutes kept the VM running all night with nothing to do, and an Orca app's reconnects registered as typing. |
-| 2026-10-23 | Added the [local Redroid fleet](redroid.md), persistent Android data, isolated ADB and bounded run leases. The [validation record](redroid-validation-20261023.md) separates synthetic UI throughput from app and benchmark compatibility. |
+Keep the summary and decision table current, and add rationale and evidence
+to the relevant detail section.
