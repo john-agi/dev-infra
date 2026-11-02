@@ -9,8 +9,8 @@ For why this environment was chosen and which decisions remain open, see
 
 - **VM:** `coder-server`, `e2-medium`, zone `us-west1-a`, project `flight-agi-443602`
   (moved from `southamerica-east1-a` on 2026-08-17 — see History)
-- **Coder:** `2.37.4-1` Debian package (`v2.37.4+1d24629`), upgraded
-  2026-10-17; systemd service `coder`, binary `/usr/bin/coder`
+- **Coder:** `2.37.9-1` Debian package (`v2.37.9+f120507`), upgraded
+  2026-11-02; systemd service `coder`, binary `/usr/bin/coder`
 - **IPs:** internal `10.138.0.2`, external `34.145.101.64` (reserved as
   static address `coder-server-ip` in `us-west1` on 2026-08-17 — do not
   release it; DNS points at it)
@@ -45,6 +45,25 @@ For why this environment was chosen and which decisions remain open, see
   `journalctl -u coder`. `CODER_DERP_FORCE_WEBSOCKETS=true` mitigates it.
 
 ## History
+
+**2026-11-02 — upgraded Coder 2.37.4 → 2.37.9 (stable).** Patch releases
+only (security and dependency fixes; 2.38.5 is mainline). Followed the
+2026-10-17 procedure: verified `coder_2.37.9_linux_amd64.deb` against the
+release's published SHA-256, stopped Coder and its embedded PostgreSQL, backed
+up, took a disk snapshot, installed with `dpkg --force-confold --install`, and
+restarted. Coder was down about 3.5 minutes. The environment file and Caddy
+configuration kept their checksums; `/healthz`, the dashboard,
+`/api/v2/buildinfo`, authenticated workspace listing, and
+`coder ssh dev -- hostname` passed. The Mac CLI (`~/.local/bin/coder`) and the
+workspace's `~/.local/bin/coder` were replaced with 2.37.9 from the server's
+`/bin/` endpoint; the `dev` agent stays on 2.37.4 until its next start.
+
+Pre-upgrade recovery copies:
+
+- GCE disk snapshot: `coder-server-pre-2379-20261102`, stored in `us-west1`,
+  label `purpose=coder-sandbox`.
+- On the VM: `/var/backups/coder/pre-2.37.9-20261102-XETbQM/` (root-only),
+  same layout as below.
 
 **2026-10-17 — upgraded Coder 2.36.5 → 2.37.4 (stable).** 2.38.0 is the
 mainline release. Followed the 2026-09-11 procedure: verified the official
@@ -136,7 +155,7 @@ ProxyCommand must use the **absolute** gcloud path
 (`~/google-cloud-sdk/bin/gcloud`): GUI apps such as cmux spawn `ssh` without
 the login shell's PATH, and a bare `gcloud` fails with `exec: gcloud: not
 found` → "remote session disconnected" (`coder config-ssh` avoids the same
-trap by writing `/opt/homebrew/bin/coder`).
+trap by writing the absolute CLI path, `~/.local/bin/coder`).
 The successful `coder ssh` check during the September upgrade records a
 working connection at that time; the intermittent relay behavior has not
 been reassessed here.
