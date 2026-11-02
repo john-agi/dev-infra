@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import uuid
+import zlib
 
 ROOT = Path(__file__).resolve().parent
 STATE = Path.home() / '.local/state/redroid-fleet'
@@ -29,26 +30,42 @@ COMPOSE = ['docker', 'compose', '--project-name', 'redroid-fleet',
            '--file', str(ROOT / 'compose.yaml')]
 
 
-def call(args, capture=False, check=True, timeout=120, **kwargs):
+def call(args, capture=False, check=True, timeout=120, text=True, **kwargs):
     return subprocess.run([str(a) for a in args], env=ENV, check=check,
-                          capture_output=capture, text=True, timeout=timeout, **kwargs)
+                          capture_output=capture, text=text, timeout=timeout, **kwargs)
 
 
 _adb_lock = threading.Lock()
 _adb_started = False
 
 
-def adb(*args, **kwargs):
+def bounded_timeout(deadline: float | None, limit: float | None) -> float | None:
+    if deadline is None:
+        return limit
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise subprocess.TimeoutExpired('readiness deadline', 0)
+    return min(remaining, limit) if limit is not None else remaining
+
+
+def adb(*args, deadline=None, **kwargs):
     global _adb_started
-    with _adb_lock:
+    lock_timeout = bounded_timeout(deadline, None)
+    if not _adb_lock.acquire(timeout=lock_timeout if lock_timeout is not None else -1):
+        raise subprocess.TimeoutExpired('ADB startup lock', lock_timeout)
+    try:
         if not _adb_started:
             # ADB treats an explicit TCP hostname as remote and won't spawn a
             # server there. Bootstrap locally with tcp:5038 (loopback default).
             clean = {k: v for k, v in ENV.items() if k not in (
                 'ADB_SERVER_SOCKET', 'ANDROID_ADB_SERVER_PORT', 'ADB_SERVER_PORT', 'ADB_SERVER_HOST')}
             subprocess.run([ADB, '-L', 'tcp:5038', 'start-server'], env=clean,
-                           check=True, capture_output=True, timeout=20)
+                           check=True, capture_output=True, timeout=bounded_timeout(deadline, 20))
             _adb_started = True
+    finally:
+        _adb_lock.release()
+    if deadline is not None:
+        kwargs['timeout'] = bounded_timeout(deadline, kwargs.get('timeout', 120))
     return call([ADB, '-H', '127.0.0.1', '-P', '5038', *args], **kwargs)
 
 
@@ -72,22 +89,74 @@ def inspect():
     return json.loads(call(['docker', 'inspect', *ids], capture=True).stdout) if ids else []
 
 
-def ready(i, seconds=240):
+def complete_png(data: bytes) -> bool:
+    """Check PNG framing and chunk CRCs without interpreting the screen contents."""
+    if not data.startswith(b'\x89PNG\r\n\x1a\n'):
+        return False
+    offset = 8
+    image_data = False
+    while offset + 12 <= len(data):
+        size = int.from_bytes(data[offset:offset + 4], 'big')
+        kind = data[offset + 4:offset + 8]
+        end = offset + 12 + size
+        if end > len(data):
+            return False
+        payload = data[offset + 8:end - 4]
+        if zlib.crc32(kind + payload) != int.from_bytes(data[end - 4:end], 'big'):
+            return False
+        if offset == 8:
+            if kind != b'IHDR' or size != 13:
+                return False
+            if not int.from_bytes(payload[:4], 'big') or not int.from_bytes(payload[4:8], 'big'):
+                return False
+        elif kind == b'IHDR':
+            return False
+        if kind == b'IDAT' and size:
+            image_data = True
+        if kind == b'IEND':
+            return size == 0 and image_data and end == len(data)
+        offset = end
+    return False
+
+
+def ready(i: int, seconds: float = 240) -> None:
     end = time.monotonic() + seconds
-    last = ''
+    last = 'deadline expired'
+    probes = (
+        ('boot/package', ('shell', 'getprop sys.boot_completed; cmd package path android; echo fleet-adb-ok'), False),
+        ('window', ('shell', 'dumpsys', 'window', 'windows'), False),
+        ('display', ('exec-out', 'screencap', '-p'), True),
+    )
     while time.monotonic() < end:
+        stage = 'ADB connect'
         try:
-            adb('connect', serial(i), capture=True, check=False, timeout=8)
-            r = adb('-s', serial(i), 'shell',
-                    'getprop sys.boot_completed; cmd package path android; echo fleet-adb-ok',
-                    capture=True, check=False, timeout=10)
-            last = r.stdout.strip()
-            if r.returncode == 0 and last.startswith('1\n') and 'package:' in last and last.endswith('fleet-adb-ok'):
+            adb('connect', serial(i), capture=True, check=False,
+                timeout=bounded_timeout(end, 8), deadline=end)
+            for stage, command, binary in probes:
+                r = adb('-s', serial(i), *command, capture=True, check=False,
+                        timeout=bounded_timeout(end, 10), deadline=end, text=not binary)
+                last = f'{stage}: rc={r.returncode}, stdout={r.stdout[:256]!r}, stderr={r.stderr[:256]!r}'
+                if r.returncode != 0 or r.stderr:
+                    break
+                if stage == 'boot/package':
+                    output = r.stdout.strip()
+                    if not (output.startswith('1\n') and 'package:' in output and output.endswith('fleet-adb-ok')):
+                        break
+                elif stage == 'window':
+                    if (not r.stdout.lstrip().startswith('WINDOW MANAGER WINDOWS (dumpsys window windows)')
+                            or 'DUMP TIMEOUT' in r.stdout):
+                        break
+                elif not complete_png(r.stdout):
+                    break
+            else:
+                bounded_timeout(end, None)
                 print(f'{name(i)} ready {serial(i)}', flush=True)
                 return
-        except subprocess.TimeoutExpired:
-            pass
-        time.sleep(2)
+        except subprocess.TimeoutExpired as error:
+            stdout = error.stdout[:256] if error.stdout is not None else None
+            stderr = error.stderr[:256] if error.stderr is not None else None
+            last = f'{stage}: timed out; stdout={stdout!r}, stderr={stderr!r}'
+        time.sleep(min(2, max(0, end - time.monotonic())))
     raise RuntimeError(f'{name(i)} not ready after {seconds}s: {last}')
 
 

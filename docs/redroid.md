@@ -27,7 +27,7 @@ path or add `~/.local/bin` to that shell's `PATH`.
 ```sh
 redroid-fleet status             # inspect existing devices first
 redroid-fleet start 1            # ensure device 01 is running; wait for boot
-redroid-fleet ready 1            # verify Android, ADB and package manager
+redroid-fleet ready 1            # verify boot, package manager, window service and PNG capture
 redroid-fleet adb 1 shell        # interactive Android shell; exit to return
 ```
 
@@ -67,7 +67,7 @@ needed for ordinary use of this existing installation.
 ```sh
 redroid-fleet setup              # idempotent host prerequisites; sudo required
 redroid-fleet pull               # explicit pull of the reviewed digest
-redroid-fleet start 1            # start 01; wait for Android + package manager + ADB
+redroid-fleet start 1            # start 01; wait for Android services and PNG capture
 redroid-fleet status
 redroid-fleet adb 1 shell getprop ro.build.version.release
 redroid-fleet logs 1             # last 200 container log lines
@@ -80,6 +80,21 @@ redroid-fleet ready 1
 # DESTRUCTIVE, intentionally separate: removes ONLY device 20 and its volume
 redroid-fleet reset 20 --confirm redroid-20
 ```
+
+`ready` requires boot completion, a package-manager response, a responsive
+window-service dump and a structurally complete PNG from `screencap`. The PNG
+check verifies chunk framing, checksums, nonzero dimensions, image data and the
+end marker; it does not interpret pixels. Commands, ADB server startup and
+polling share the 240-second readiness deadline. A failed attempt reports its
+stage, exit code and bounded stdout/stderr excerpts, including errors returned
+with exit code zero. Readiness does not launch apps, change settings or restart
+Android. It is a point-in-time service/display check; applications still need
+their own accessibility, screen-state and behavior validation.
+
+Docker `healthy` is a lighter probe: boot completion, running ADB and a bounded
+window-service response. It does not capture the display or prove that Home,
+UIAutomator or an app is usable. Missing services and malformed capture output
+require diagnosis; these checks do not repair Android or establish why it failed.
 
 `start N` starts IDs 1 through N without stopping higher IDs. Maximum 20.
 Each ID has a stable container name `redroid-01` … `redroid-20`, a Docker volume
@@ -229,7 +244,7 @@ These commands install a test APK; skip them to keep devices system-only:
 
 ```sh
 tests/redroid/smoke-app/build.sh "$HOME/.local/state/redroid-fleet/smoke-build"
-python3 tests/redroid/test_fleet.py
+python3 -m unittest discover -s tests/redroid -p 'test_*.py'
 redroid-fleet start 4
 redroid-fleet run --minutes 15 -- python3 tests/redroid/validate.py \
   --count 4 --rounds 30 \
