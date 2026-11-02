@@ -10,11 +10,11 @@ The gcp-dev template sets it up on every workspace start with
 the VM down while agents are working or someone is typing. A recreated workspace rebuilds both; only the
 steps under [New disk](#new-disk) are manual.
 
-- Version: 1.4.224, official `stablyai/orca` Linux amd64 deb, extracted under
-  `~/.local/opt/orca-1.4.224`.
+- Version: 1.4.246, official `stablyai/orca` Linux amd64 deb, extracted under
+  `~/.local/opt/orca-1.4.246`.
 - CLI wrapper: `~/.local/bin/orca`, using the packaged Electron executable in
   Node mode to access the CLI inside `app.asar`.
-- Headless runtime: Orca-provisioned orcad with pinned Node 24.21.0 under
+- Headless runtime: Orca-provisioned orcad with pinned Node 24.22.1 under
   `~/.config/orca/orcad-artifacts`. Profile: `~/.config/orca`.
 - User service: `~/.config/systemd/user/orca-server.service`; lingering keeps
   it running without a login session.

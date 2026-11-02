@@ -6,7 +6,7 @@
 # kept. On a new disk, join Tailscale first, then run this script by hand.
 set -euo pipefail
 
-ORCA_VERSION="${ORCA_VERSION:-1.4.224}"
+ORCA_VERSION="${ORCA_VERSION:-1.4.246}"
 ORCA_PORT="${ORCA_PORT:-6768}"
 ORCA_PROFILE="$HOME/.config/orca"
 ORCA_INSTALL="$HOME/.local/opt/orca-$ORCA_VERSION"
@@ -53,7 +53,7 @@ app="$ORCA_INSTALL/opt/Orca/orca-ide"
 app_root="$ORCA_INSTALL/opt/Orca/resources/app.asar"
 # Ask the version-matched packaged selector to provision and verify orcad and
 # its pinned Node runtime. Fail instead of falling back to a graphical server.
-# This internal selector was verified with 1.4.224; review it before changing
+# This internal selector was verified with 1.4.246; review it before changing
 # the version.
 selection=$(ELECTRON_RUN_AS_NODE=1 "$app" \
   "$app_root/out/main/orcad/orcad-local-serve-selection-entry.js" \
