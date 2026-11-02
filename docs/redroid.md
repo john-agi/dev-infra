@@ -137,10 +137,10 @@ No permanent idle-shutdown setting is changed.
 
 ## Image and kernel requirements
 
-On October 23, 2026, the [official supported list](https://github.com/remote-android/redroid-doc)
-and [registry](https://hub.docker.com/r/redroid/redroid/tags) still topped out at
-Android 16. Selected tag: `redroid/redroid:16.0.0_64only-latest`, last updated
-June 29, 2025. Compose pins its **linux/amd64 manifest**:
+The newest Android version in the [official supported list](https://github.com/remote-android/redroid-doc)
+and [registry](https://hub.docker.com/r/redroid/redroid/tags) is 16. Selected tag:
+`redroid/redroid:16.0.0_64only-latest`, as published June 29, 2025. Compose pins
+its **linux/amd64 manifest**:
 
 ```text
 redroid/redroid@sha256:18eaf7058f1fbe17378106daa9c02936a7d293e71325db432462086854d9e9f0
@@ -221,10 +221,9 @@ alongside task latency.
 
 Scale deliberately: **1 → 4 → 8 → 12 → 16 → 20**, inspect measurements after
 each stage, and stop increasing on errors, OOM, loss of host headroom or
-unacceptable task latency. See [the validation record](redroid-validation-20261023.md)
-for the actual tested limit: 20 passed the synthetic stress test, but host CPU
-peaked at 99%; use 16 or fewer for routine work pending representative runner
-measurements. Idle container counts are not workload capacity.
+unacceptable task latency. Twenty devices pass the synthetic stress test, but
+host CPU peaks at 99%; use 16 or fewer for routine work pending representative
+runner measurements. Idle container counts are not workload capacity.
 Optional: reproduce the synthetic checks on the VM from this repository.
 These commands install a test APK; skip them to keep devices system-only:
 
@@ -251,12 +250,12 @@ backend credentials or device capabilities.
 
 ## View from the Mac
 
-Use the existing OpenSSH Coder host (`coder.dev`, installed by `coder config-ssh`)
-or the configured direct SSH host. Keep this tunnel in its own terminal:
+Use the OpenSSH Coder host (`dev.coder`, installed by `coder config-ssh`).
+Keep this tunnel in its own terminal:
 
 ```sh
 ssh -N -o ExitOnForwardFailure=yes \
-  -L 127.0.0.1:25555:127.0.0.1:15555 coder.dev
+  -L 127.0.0.1:25555:127.0.0.1:15555 dev.coder
 ```
 
 In another Mac terminal, use a separate server so the active emulator server
@@ -280,8 +279,7 @@ use an unqualified `adb kill-server` in a shared shell.
 
 The Coder template embeds the exact Compose, manager, setup, and patch files;
 it installs them on starts without Git downloads or device auto-starts. The
-existing keepalive job is extended in place, retaining the newer agent/typing
-logic. For an already running workspace, copy these files to
+workspace keepalive honors the fleet's run leases. For an already running workspace, copy these files to
 `~/.local/share/redroid-fleet`, symlink `fleet.py` as
 `~/.local/bin/redroid-fleet`, install the updated `workspace-keepalive.sh` as
 `~/.local/bin/workspace-keepalive`, and run `redroid-fleet setup`. Its existing

@@ -85,7 +85,7 @@ itself supports any destination.
 
 ## What the release establishes
 
-At the October 26, 2026 setup handoff, all 20 Android 16/API 36 devices passed all 12
+In the sealed qualification, all 20 Android 16/API 36 devices passed all 12
 required apps: **240 pass, 0 fail, 0 blocked**. The package records exact APK
 versions/hashes and equivalent synthetic content, native list/detail/search and
 saved-state checks, repeat provisioning, repeated cold restore, restart,
@@ -105,10 +105,7 @@ host-speaker audibility are not qualified. Android IDs are copied; host serials,
 containers and private volumes are distinct. Per-app SSAID enumeration was
 unavailable. These limits are documented in the sealed reports.
 
-This is a **historical release**, not a claim that live devices remain unchanged.
-Device 14 subsequently completed a separate Files replay. Public fixtures were
-reported unchanged and the device released on Home, but private app-state equality
-was not established. That handback does not renew whole-baseline acceptance.
+The release is a fixed checkpoint, not a claim that live devices remain unchanged.
 No device actions, graph experiments or model calls are part of package backup
 and recovery. Provisioning code remains the qualified sealed operator release;
 refactoring it into the application repository requires a new reviewed revision.
@@ -130,8 +127,8 @@ requires a fresh destination, verifies every archived byte against the captured
 inventory, and splits the compressed
 archive into assets smaller than GitHub's per-file limit. Full historical export
 requires read permission for every regular file; the v1 negative controls contain
-root-owned unreadable fixtures, so its archival export used bounded privileged
-read access. Fetch and verification run as the normal workspace user.
+root-owned unreadable fixtures, so exporting it needs bounded privileged read
+access. Fetch and verification run as the normal workspace user.
 New unrelated run files do not invalidate the captured checkpoint. A changed
 included file fails verification. `finish` accepts the same arguments as `pack`
 and can finalize an interrupted export only when its complete archive matches
