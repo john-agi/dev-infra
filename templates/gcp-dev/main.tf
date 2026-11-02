@@ -270,7 +270,8 @@ module "git-clone" {
     mobile-partner    = "https://github.com/agi-inc/mobile-partner"
     agi-backend-rust  = "https://github.com/agi-inc/agi-backend-rust"
     eval-core         = "https://github.com/agi-inc/eval-core"
-    Android-App-Graph = "https://github.com/john-agi/Android-App-Graph.git"
+    Android-App-Graph = "https://github.com/agi-inc/Android-App-Graph"
+    dev-infra         = "https://github.com/john-agi/dev-infra"
     wearables         = "https://github.com/agi-inc/wearables.git"
     agents            = "https://github.com/agi-inc/agents"
     platform          = "https://github.com/agi-inc/platform"
@@ -294,7 +295,7 @@ resource "google_compute_instance" "dev" {
     network = "default"
     access_config {
       // Ephemeral public IP for outbound access. Firewall rules are managed
-      // outside this template; see docs/coder-server.md for the IAP SSH path.
+      // outside this template.
     }
   }
 
