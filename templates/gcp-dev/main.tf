@@ -275,6 +275,7 @@ module "git-clone" {
     wearables         = "https://github.com/agi-inc/wearables.git"
     agents            = "https://github.com/agi-inc/agents"
     platform          = "https://github.com/agi-inc/platform"
+    agi-mobile        = "https://github.com/agi-inc/agi-mobile"
   }
   source   = "registry.coder.com/coder/git-clone/coder"
   version  = "2.0.2"
