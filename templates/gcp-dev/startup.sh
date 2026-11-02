@@ -180,8 +180,17 @@ ensure_agent_browser() {
   fi
 }
 
+# --- Timezone ------------------------------------------------------------------
+# Local time matches the workspace's zone (southamerica-east1, São Paulo).
+ensure_timezone() {
+  if [ "$(timedatectl show -p Timezone --value)" != "America/Sao_Paulo" ]; then
+    sudo timedatectl set-timezone America/Sao_Paulo
+  fi
+}
+
 # Needs Node.js and uv, so fresh disks call it after installing them.
 ensure_workspace_tools() {
+  ensure_timezone
   ensure_apt_packages
   ensure_cloudflared
   ensure_sops

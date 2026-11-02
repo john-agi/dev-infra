@@ -16,7 +16,8 @@ quick summary, current decisions, and expandable supporting detail.
 ## Layout
 
 - `templates/gcp-dev/` — the Coder workspace template. One configurable N2
-  VM per workspace in `southamerica-east1-a` (São Paulo), with full-root-disk persistence.
+  VM per workspace in `southamerica-east1-a` (São Paulo), with full-root-disk
+  persistence and local time set to `America/Sao_Paulo`.
   A one-shot ephemeral `restore_snapshot` parameter seeds
   the root disk from a GCE snapshot when the disk is (re)created (region
   moves, disaster recovery). Pushed with:
