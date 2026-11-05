@@ -28,6 +28,8 @@ ADB = shutil.which('adb') or str(Path.home() / 'android-sdk/platform-tools/adb')
 ENV['PATH'] = str(Path(ADB).parent) + os.pathsep + ENV.get('PATH', '')
 COMPOSE = ['docker', 'compose', '--project-name', 'redroid-fleet',
            '--file', str(ROOT / 'compose.yaml')]
+# Compose installs /data/local.prop to turn this off; see docs/redroid.md.
+PREDICTION = 'debug.sf.predict_hwc_composition_strategy'
 
 
 def call(args, capture=False, check=True, timeout=120, text=True, **kwargs):
@@ -124,6 +126,7 @@ def ready(i: int, seconds: float = 240) -> None:
     last = 'deadline expired'
     probes = (
         ('boot/package', ('shell', 'getprop sys.boot_completed; cmd package path android; echo fleet-adb-ok'), False),
+        ('prediction', ('shell', 'getprop', PREDICTION), False),
         ('window', ('shell', 'dumpsys', 'window', 'windows'), False),
         ('display', ('exec-out', 'screencap', '-p'), True),
     )
@@ -142,6 +145,13 @@ def ready(i: int, seconds: float = 240) -> None:
                     output = r.stdout.strip()
                     if not (output.startswith('1\n') and 'package:' in output and output.endswith('fleet-adb-ok')):
                         break
+                elif stage == 'prediction':
+                    # Init loads /data/local.prop before boot completes, so
+                    # waiting cannot change this value during this boot.
+                    if r.stdout.strip() != '0':
+                        raise RuntimeError(
+                            f'{name(i)} has {PREDICTION}={r.stdout.strip()!r}, not 0; '
+                            f'run `redroid-fleet recreate {i}` to install /data/local.prop')
                 elif stage == 'window':
                     if (not r.stdout.lstrip().startswith('WINDOW MANAGER WINDOWS (dumpsys window windows)')
                             or 'DUMP TIMEOUT' in r.stdout):

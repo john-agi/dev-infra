@@ -27,7 +27,7 @@ path or add `~/.local/bin` to that shell's `PATH`.
 ```sh
 redroid-fleet status             # inspect existing devices first
 redroid-fleet start 1            # ensure device 01 is running; wait for boot
-redroid-fleet ready 1            # verify boot, package manager, window service and PNG capture
+redroid-fleet ready 1            # verify boot, package manager, SurfaceFlinger setting, window service and PNG capture
 redroid-fleet adb 1 shell        # interactive Android shell; exit to return
 ```
 
@@ -81,8 +81,10 @@ redroid-fleet ready 1
 redroid-fleet reset 20 --confirm redroid-20
 ```
 
-`ready` requires boot completion, a package-manager response, a responsive
-window-service dump and a structurally complete PNG from `screencap`. The PNG
+`ready` requires boot completion, a package-manager response,
+[composition prediction turned off](#surfaceflinger-composition-prediction), a
+responsive window-service dump and a structurally complete PNG from `screencap`.
+A device with prediction on fails at once, without waiting out the deadline. The PNG
 check verifies chunk framing, checksums, nonzero dimensions, image data and the
 end marker; it does not interpret pixels. Commands, ADB server startup and
 polling share the 240-second readiness deadline. A failed attempt reports its
@@ -217,6 +219,58 @@ and its three linked contributions. It is not a published official image, and
 its author reports ARM-only apps installing then crashing. It is not installed
 or presented as a supported fleet option here.
 
+## SurfaceFlinger composition prediction
+
+Every device boots with `debug.sf.predict_hwc_composition_strategy=0`, which
+turns off Android 16's composition prediction. Without it, a device's display
+freezes within a few interactions of a dimmed dialog or bottom sheet closing
+while an activity starts or finishes, and only a container restart recovers it.
+
+Redroid's guest-mode display driver, `hwcomposer.redroid`, changes layers that
+SurfaceFlinger chose to draw itself from Client to Device, which the HWC2
+contract forbids. Logcat shows `Invalid device requested composition type
+change: Client (1) --> Device (2)`. With prediction on, SurfaceFlinger has
+already taken a display buffer for that frame and loses it, logging `Clobbering
+a non-null pointer to a buffer`. The display has two buffers, so the second
+loss blocks SurfaceFlinger's main thread for good. `screencap` and
+`dumpsys SurfaceFlinger` then hang, while `adb shell`, the window service and
+Docker health still answer. With prediction off, the driver still makes the
+change but no buffer is lost.
+
+SurfaceFlinger reads the property once, when it starts. Redroid's init turns
+only `androidboot.*` boot arguments into properties, so Compose's `local-prop`
+config writes `/data/local.prop` instead, which init loads on this userdebug
+image before SurfaceFlinger starts. Compose writes the file whenever `up`
+starts a container: `start`, `recreate`, and the first `start` after `reset`.
+`restart` keeps the container and the file already in `/data`. A container
+created from a Compose file without the config, or a `/data` replaced from an
+archive and then restarted, runs with prediction on until `recreate`. Compose
+replaces the whole file each time it writes it, so other overrides belong in
+the `local-prop` config, not in a device's `/data/local.prop`.
+
+Check a device:
+
+```sh
+redroid-fleet adb 1 shell getprop debug.sf.predict_hwc_composition_strategy   # 0
+redroid-fleet adb 1 shell cat /data/local.prop
+```
+
+`ready` makes the same property check. A runtime `setprop` also makes `getprop`
+print `0` but does not reach a SurfaceFlinger that is already running; `0`
+means prediction is off only when init set it from `/data/local.prop`.
+`dumpsys SurfaceFlinger` prints `compositionStrategyPredictionState=DISABLED`
+with prediction on as well, so that line does not show the setting.
+
+A device whose display has frozen this way answers `adb shell`, while
+`redroid-fleet adb 1 shell dumpsys -t 5 SurfaceFlinger` prints
+`DUMP TIMEOUT` and still exits 0, and its logcat holds `Clobbering a non-null
+pointer to a buffer`. `redroid-fleet recreate 1` recovers it and writes the
+file again.
+
+Real devices and the stock Android emulator use other display drivers, keep
+prediction on and need no change. Revalidate the setting when the image digest
+changes.
+
 ## Capacity and validation
 
 Each device is limited to **2 CPUs, 4 GiB RAM, 2048 tasks**, no swap, and
@@ -299,6 +353,12 @@ workspace keepalive honors the fleet's run leases. For an already running worksp
 `~/.local/bin/redroid-fleet`, install the updated `workspace-keepalive.sh` as
 `~/.local/bin/workspace-keepalive`, and run `redroid-fleet setup`. Its existing
 credential config and timer stay intact.
+
+A Compose change reaches a device only when Compose recreates its container:
+`recreate N`, or `start N`, which recreates every device from 1 to N whose
+configuration differs, running ones included. `restart` keeps the existing
+container. Install a Compose change while no run depends on devices that
+`start` would recreate, then recreate each device.
 
 Publish through `coder templates push gcp-dev --directory templates/gcp-dev
 --variable project_id=flight-agi-443602`. This does not apply a workspace build.
