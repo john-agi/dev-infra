@@ -31,6 +31,7 @@ class ReadinessTests(unittest.TestCase):
         self.now = 0
         self.responses = {
             'boot': (0, '1\npackage:/system/framework/framework-res.apk\nfleet-adb-ok\n', ''),
+            'prediction': (0, '0\n', ''),
             'window': (0, 'WINDOW MANAGER WINDOWS (dumpsys window windows)\n  Window #0 Window{launcher}\n', ''),
             'display': (0, png(), b''),
         }
@@ -48,6 +49,8 @@ class ReadinessTests(unittest.TestCase):
             kind = 'display'
         elif args[2:] == ('shell', 'dumpsys', 'window', 'windows'):
             kind = 'window'
+        elif args[2:] == ('shell', 'getprop', 'debug.sf.predict_hwc_composition_strategy'):
+            kind = 'prediction'
         else:
             self.assertEqual(args[2:], ('shell', 'getprop sys.boot_completed; cmd package path android; echo fleet-adb-ok'))
             kind = 'boot'
@@ -78,7 +81,7 @@ class ReadinessTests(unittest.TestCase):
 
     def test_healthy_readiness_checks_window_and_binary_display(self):
         self.ready()
-        self.assertEqual(len(self.calls), 4)
+        self.assertEqual(len(self.calls), 5)
         self.assertFalse(self.calls[-1][1]['text'])
 
     def test_empty_malformed_truncated_and_stderr_responses_refuse(self):
@@ -86,6 +89,8 @@ class ReadinessTests(unittest.TestCase):
             ('boot', (0, self.responses['boot'][1], 'package warning')),
             ('boot', (1, self.responses['boot'][1], '')),
             ('boot', (0, '0\npackage:/system/framework/framework-res.apk\nfleet-adb-ok', '')),
+            ('prediction', (1, '0\n', '')),
+            ('prediction', (0, '0\n', 'getprop warning')),
             ('window', (0, '', '')),
             ('window', (0, 'random text', '')),
             ('window', (1, self.responses['window'][1], '')),
@@ -101,6 +106,17 @@ class ReadinessTests(unittest.TestCase):
                 self.responses[kind] = response
                 with self.assertRaises(RuntimeError):
                     self.ready()
+
+    def test_composition_prediction_left_on_fails_without_waiting(self):
+        for value in ('\n', '1\n', 'true\n'):
+            with self.subTest(value=value):
+                self.setUp()
+                self.responses['prediction'] = (0, value, '')
+                with self.assertRaisesRegex(RuntimeError, 'redroid-fleet recreate 4'):
+                    self.ready(seconds=60)
+                self.assertEqual(self.now, 0)
+                self.assertFalse(any(args[2:] == ('shell', 'dumpsys', 'window', 'windows')
+                                     for args, _ in self.calls))
 
     def test_timeout_and_wait_fit_remaining_budget(self):
         self.responses['window'] = subprocess.TimeoutExpired('dumpsys', 1)
@@ -136,7 +152,7 @@ class ReadinessTests(unittest.TestCase):
                 patch.object(f.time, 'sleep', side_effect=settle):
             f.ready(4, seconds=5)
         self.assertEqual(self.now, 2)
-        self.assertEqual(len(self.calls), 7)
+        self.assertEqual(len(self.calls), 9)
 
     def test_expiry_after_successful_capture_cannot_report_ready(self):
         original = self.adb

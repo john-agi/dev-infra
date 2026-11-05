@@ -5,6 +5,7 @@ import os
 import json
 import time
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -62,6 +63,17 @@ class FleetTests(unittest.TestCase):
             f.main()
             self.assertEqual(call.call_args.args[0][-6:],
                              ['up', '-d', '--pull', 'never', '--force-recreate', 'redroid-02'])
+
+    @unittest.skipUnless(shutil.which('docker'), 'Docker Compose renders the merged services')
+    def test_every_device_starts_with_composition_prediction_off(self):
+        compose = Path(__file__).resolve().parents[2] / 'templates/gcp-dev/redroid/compose.yaml'
+        rendered = json.loads(subprocess.run(
+            ['docker', 'compose', '--project-name', 'redroid-config-test', '--file', str(compose),
+             'config', '--format', 'json'], capture_output=True, text=True, check=True, timeout=30).stdout)
+        self.assertEqual(sorted(rendered['services']), [f.name(i) for i in range(1, 21)])
+        for service in rendered['services'].values():
+            self.assertEqual(service['configs'], [{'source': 'local-prop', 'target': '/data/local.prop'}])
+        self.assertEqual(rendered['configs']['local-prop']['content'], f'{f.PREDICTION}=0\n')
 
     @unittest.skipUnless(Path('/proc/sys/kernel/random/boot_id').exists(), 'Linux lease identity')
     def test_keepalive_rejects_stale_and_reused_pid_leases(self):
