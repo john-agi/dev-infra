@@ -61,3 +61,18 @@ bash ~/dev/dev-infra/scripts/setup-coder-adb.sh johns-macbook-pro-2.tail7b2361.t
 After Tailscale is up, restart the workspace (or run
 `templates/gcp-dev/orca-server.sh`), then pair the Mac and phone and add
 projects; see [Orca: new disk](orca-server.md#new-disk).
+
+## 5. Android App Graph
+
+Initialize the repository's required model selections from its maintained example:
+
+```sh
+cd ~/dev/Android-App-Graph
+if [ ! -e .env ]; then
+  (umask 077; cp .env.example .env)
+fi
+```
+
+The existing `.env` stays intact. Follow the repository's
+[credential setup](https://github.com/agi-inc/Android-App-Graph#configure-api-credentials)
+to supply the OpenRouter credential and review the six required model choices.
