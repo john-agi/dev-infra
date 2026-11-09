@@ -69,6 +69,32 @@ keep-alive on every start; see [Orca server operations](docs/orca-server.md).
 - Every GCP resource carries the label `purpose=coder-sandbox` for cost
   filtering and cleanup.
 
+## Cloudflare Tunnel
+
+The template installs `cloudflared` at `~/.local/bin/cloudflared` on both
+fresh and existing disks. The CLI is ready for use; the bootstrap does not
+create or start a tunnel. Wrangler is not required for Cloudflare Tunnel.
+
+For a temporary development URL, start your app on the workspace, then run
+(replace port `3000` with your app's port):
+
+```sh
+cloudflared tunnel --url http://localhost:3000
+```
+
+This [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+needs no account or domain. The printed URL is public and lasts only while
+the process and workspace are running. Quick Tunnels do not support SSE.
+Tunnel traffic alone does not extend Coder's auto-stop deadline; see
+[workspace lifetime](docs/coder-server.md#workspace-lifetime-and-sessions).
+
+For a stable hostname, configure a
+[named tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/)
+with a Cloudflare account/domain, the origin URL, and tunnel credentials;
+run its connector as a service when persistence is needed. Use Cloudflare
+Access for apps that require restricted access. Keep credentials outside
+this repository. This configuration can wait until a specific app needs it.
+
 ## Secrets
 
 The current workspace integration uses 1Password via a service account

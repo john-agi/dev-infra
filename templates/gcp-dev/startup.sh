@@ -79,8 +79,10 @@ ensure_coder_cli() {
 # they are checked by full path.
 
 # --- cloudflared (https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
-# Official release binary in ~/.local/bin: the `mini-cloudflare` SSH host
-# (docs/new-disk-checklist.md) runs it by this absolute path.
+# Official release binary in ~/.local/bin for Cloudflare Tunnel and the
+# `mini-cloudflare` SSH host (docs/new-disk-checklist.md). Installed on fresh
+# and existing disks; tunnel creation, credentials, and service setup are
+# opt-in. See README.md#cloudflare-tunnel for usage.
 ensure_cloudflared() {
   if [ ! -x "$HOME/.local/bin/cloudflared" ]; then
     mkdir -p "$HOME/.local/bin"
