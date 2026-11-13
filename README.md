@@ -16,8 +16,8 @@ quick summary, current decisions, and expandable supporting detail.
 ## Layout
 
 - `templates/gcp-dev/` — the Coder workspace template. One configurable N2
-  VM per workspace in `southamerica-east1-a` (São Paulo), with full-root-disk
-  persistence and local time set to `America/Sao_Paulo`.
+  VM per workspace in `asia-northeast3-a` (Seoul), with full-root-disk
+  persistence and local time following the zone's region (`Asia/Seoul`).
   A one-shot ephemeral `restore_snapshot` parameter seeds
   the root disk from a GCE snapshot when the disk is (re)created (region
   moves, disaster recovery). Pushed with:
@@ -27,6 +27,9 @@ quick summary, current decisions, and expandable supporting detail.
     --directory templates/gcp-dev \
     --variable project_id=flight-agi-443602
   ```
+
+  Pushes keep the current `zone` variable. To move regions, use the
+  [move scripts](docs/coder-server.md#moving-to-another-zone).
 
 - `templates/gcp-dev/redroid/` — a digest-pinned local Android fleet; see
   [Redroid setup and commands](docs/redroid.md).
@@ -55,7 +58,7 @@ The template also sets up an Orca remote server and its
 keep-alive on every start; see [Orca server operations](docs/orca-server.md).
 
 - Control plane: `coder-server` VM (e2-medium) in `flight-agi-443602`,
-  zone `southamerica-east1-a`, systemd service `coder`, config at
+  zone `asia-northeast3-a`, systemd service `coder`, config at
   `/etc/coder.d/coder.env`, embedded Postgres.
 - Access URL: `https://coder.theagi.company` (static IP + Cloudflare DNS +
   Caddy/Let's Encrypt). The template's enabled

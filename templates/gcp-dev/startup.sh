@@ -183,10 +183,12 @@ ensure_agent_browser() {
 }
 
 # --- Timezone ------------------------------------------------------------------
-# Local time matches the workspace's zone (southamerica-east1, São Paulo).
+# Local time follows the workspace's region; the template derives
+# WORKSPACE_TIMEZONE from its zone variable.
 ensure_timezone() {
-  if [ "$(timedatectl show -p Timezone --value)" != "America/Sao_Paulo" ]; then
-    sudo timedatectl set-timezone America/Sao_Paulo
+  local tz="${WORKSPACE_TIMEZONE:-UTC}"
+  if [ "$(timedatectl show -p Timezone --value)" != "$tz" ]; then
+    sudo timedatectl set-timezone "$tz"
   fi
 }
 
