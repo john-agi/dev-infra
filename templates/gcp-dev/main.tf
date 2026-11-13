@@ -27,8 +27,29 @@ variable "op_token" {
   sensitive   = true
 }
 
+# Moving regions is a push with a different value; see "Moving to another
+# zone" in docs/coder-server.md and scripts/move-workspace.sh.
+variable "zone" {
+  description = "GCE zone for the workspace VM and its root disk."
+  type        = string
+  default     = "asia-northeast3-a"
+}
+
 locals {
-  zone = "southamerica-east1-a"
+  zone   = var.zone
+  region = regex("^(.*)-[a-z]$", var.zone)[0]
+  # The workspace's local time follows its region; unlisted regions use UTC.
+  region_timezones = {
+    "asia-northeast1"    = "Asia/Tokyo"
+    "asia-northeast3"    = "Asia/Seoul"
+    "southamerica-east1" = "America/Sao_Paulo"
+    "us-central1"        = "America/Chicago"
+    "us-east1"           = "America/New_York"
+    "us-east4"           = "America/New_York"
+    "us-west1"           = "America/Los_Angeles"
+    "us-west2"           = "America/Los_Angeles"
+  }
+  timezone = lookup(local.region_timezones, local.region, "UTC")
   # Ensure Coder username is a valid Linux username
   linux_user = lower(substr(data.coder_workspace_owner.me.name, 0, 32))
   # Vanta requires environment/owner/project/dataclassification/application
@@ -147,6 +168,13 @@ resource "coder_agent" "main" {
       df /home/${local.linux_user} | awk 'NR==2{printf "%s", $5}'
     EOT
   }
+}
+
+# startup.sh sets the system timezone from this on every start.
+resource "coder_env" "workspace_timezone" {
+  agent_id = coder_agent.main.id
+  name     = "WORKSPACE_TIMEZONE"
+  value    = local.timezone
 }
 
 # Orca remote server and its keep-alive: docs/orca-server.md. Both run on every

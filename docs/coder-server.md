@@ -78,16 +78,46 @@ Recovery requires the matching pre-upgrade database and binary; do not
 downgrade just the package after database migrations. Delete the backup and
 snapshot once the new version has run cleanly for about a week.
 
-## Moving or restoring the workspace disk
+## Moving to another zone
+
+Two scripts move the environment; run them from the Mac at the repo root, in
+this order. Both check that the target zone offers the machine types and that
+the region's `N2_CPUS` quota covers `n2-standard-32` before changing anything.
+
+1. Ask running agents to commit their work and write a handoff note, then stop
+   the Redroid fleet (`redroid-fleet stop`).
+2. `scripts/move-coder-server.sh <zone>` backs up Coder, snapshots the
+   `coder-server` disk, recreates the VM with the same identity, tags, labels
+   and metadata, reserves `coder-server-ip` in the new region and updates
+   Caddy's `bind`. It checks the new server through its IP, then waits while
+   you repoint the Cloudflare record. The old VM stays stopped until you
+   delete it with the printed commands.
+3. Commit any template changes, then run
+   `scripts/move-workspace.sh <zone> [workspace]`. It stops the workspace,
+   snapshots its root disk, pushes the template with `--variable zone=<zone>`,
+   and rebuilds the workspace from the snapshot in one `coder update`. It
+   then checks the timezone, Tailscale, Orca, 1Password and Redroid.
+4. Update the zone, IPs and Caddy bind in this file, the README, the
+   [decision memo](architecture-decisions.md) and [Redroid notes](redroid.md).
+
+The template's local time follows the zone's region (`region_timezones` in
+[`main.tf`](../templates/gcp-dev/main.tf); unlisted regions use UTC). Coder
+keeps template variable values between pushes, so later pushes without
+`--variable zone` stay in the current zone.
+
+Never push a new zone without the `restore_snapshot` rebuild: the workspace
+would get a blank disk and Terraform would delete the old one.
+
+## Restoring the workspace disk
 
 The template's one-shot `restore_snapshot` ephemeral parameter seeds a new
-root disk from a GCE snapshot, for zone moves and disaster recovery: stop the
-workspace, snapshot its `coder-<id>-root` disk, change `zone` in `main.tf` if
-moving, push the template, then run
+root disk from a GCE snapshot: stop the workspace, then run
 `coder update <workspace> --ephemeral-parameter restore_snapshot=<name>`.
-Terraform replaces the disk create-before-destroy and keeps the workspace ID;
-later builds leave the disk alone once the parameter resets. A brand-new disk
-needs the manual steps in the [new-disk checklist](new-disk-checklist.md).
+A same-zone restore fails on the disk-name clash rather than deleting data;
+delete the old disk deliberately first, once the snapshot is `READY`. Terraform keeps the
+workspace ID, and later builds leave the disk alone once the parameter
+resets. A brand-new disk needs the manual steps in the
+[new-disk checklist](new-disk-checklist.md).
 
 ## Workspace tools
 
