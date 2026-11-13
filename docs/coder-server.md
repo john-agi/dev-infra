@@ -7,11 +7,11 @@ For why this environment was chosen and which decisions remain open, see
 
 ## Instance
 
-- **VM:** `coder-server`, `e2-medium`, zone `southamerica-east1-a`, project `flight-agi-443602`
-- **Coder:** `2.37.9-1` Debian package (`v2.37.9+f120507`); systemd service
+- **VM:** `coder-server`, `e2-medium`, zone `asia-northeast3-a`, project `flight-agi-443602`
+- **Coder:** `2.38.6-1` Debian package (`v2.38.6+db7c30f`); systemd service
   `coder`, binary `/usr/bin/coder`
-- **IPs:** internal `10.158.0.63`, external `34.39.153.116` (reserved as
-  static address `coder-server-ip` in `southamerica-east1` — do not release
+- **IPs:** internal `10.178.0.2`, external `34.64.48.125` (reserved as
+  static address `coder-server-ip` in `asia-northeast3` — do not release
   it; DNS points at it)
 - **Service account:** `coder-provisioner@flight-agi-443602.iam.gserviceaccount.com`
   with `cloud-platform` scope — Terraform runs on this VM and creates
@@ -19,16 +19,16 @@ For why this environment was chosen and which decisions remain open, see
 - **Network tags:** `http-server`, `https-server` (required — GCP's
   `default-allow-http/https` firewall rules are tag-gated; without these
   ports 80/443 are blocked and Let's Encrypt renewal fails)
-- **Admin access:** `gcloud compute ssh coder-server --zone=southamerica-east1-a --tunnel-through-iap`
+- **Admin access:** `gcloud compute ssh coder-server --zone=asia-northeast3-a --tunnel-through-iap`
 
 ## Access URL / TLS
 
 - **Access URL:** `https://coder.theagi.company`
-  - DNS: Cloudflare zone `theagi.company`, `A coder → 34.39.153.116`,
+  - DNS: Cloudflare zone `theagi.company`, `A coder → 34.64.48.125`,
     **DNS only** (grey cloud — do not enable the Cloudflare proxy; it
     interferes with Coder's DERP/WebSocket traffic)
 - **TLS:** Caddy (`/etc/caddy/Caddyfile`) with automatic Let's Encrypt,
-  reverse-proxying to Coder on `127.0.0.1:3000`. Caddy binds `10.158.0.63`
+  reverse-proxying to Coder on `127.0.0.1:3000`. Caddy binds `10.178.0.2`
   (the VM's internal IP) explicitly rather than the wildcard address — if
   the VM is ever recreated with a different internal IP, update the `bind`
   line in the Caddyfile or Caddy will fail to start.
