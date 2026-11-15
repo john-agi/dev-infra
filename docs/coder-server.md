@@ -8,8 +8,9 @@ For why this environment was chosen and which decisions remain open, see
 ## Instance
 
 - **VM:** `coder-server`, `e2-medium`, zone `asia-northeast3-a`, project `flight-agi-443602`
-- **Coder:** `2.38.6-1` Debian package (`v2.38.6+db7c30f`); systemd service
-  `coder`, binary `/usr/bin/coder`
+- **Coder:** official Debian package; systemd service `coder`, binary
+  `/usr/bin/coder`. Check the running version with `coder version` or
+  `/api/v2/buildinfo` rather than recording it here.
 - **IPs:** internal `10.178.0.2`, external `34.64.48.125` (reserved as
   static address `coder-server-ip` in `asia-northeast3` — do not release
   it; DNS points at it)
@@ -56,6 +57,13 @@ Tailscale on the workspace is for [Android device access](adb.md) and the
 [Orca server](orca-server.md); Coder's own traffic uses the public access URL.
 
 ## Upgrading Coder
+
+Check for active `redroid-fleet run` supervisors before stopping Coder. They
+call `workspace-keepalive` every minute and terminate their worker processes
+if the Coder API is unavailable. Schedule maintenance between runs, or arrange
+a bounded pause of just the supervisors with an automatic resume fallback,
+after confirming that the workspace deadline and run budgets cover the entire
+maintenance window. Resume normal checks as soon as the API is healthy.
 
 1. Download the official `coder_<version>_linux_amd64.deb` and verify it
    against the release's published SHA-256 before any downtime.
