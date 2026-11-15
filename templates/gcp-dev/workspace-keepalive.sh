@@ -213,9 +213,10 @@ children = {}
 for pid, (ppid, *_) in procs.items():
     children.setdefault(ppid, []).append(pid)
 # Claude Code runs each command in a shell that sources its shell snapshot.
+marker = os.path.expanduser('~/.claude/shell-snapshots/snapshot-').encode()
 cpu, where = {}, {}
 for pid, (ppid, _, start, _, cmd) in procs.items():
-    if (b'/.claude/shell-snapshots/snapshot-' not in cmd
+    if (marker not in cmd
             or procs.get(ppid, (0, 0, '', ''))[3] != 'claude'
             or uptime - int(start) / hz > 12 * 3600):
         continue
