@@ -8,8 +8,9 @@ For why this environment was chosen and which decisions remain open, see
 ## Instance
 
 - **VM:** `coder-server`, `e2-medium`, zone `asia-northeast3-a`, project `flight-agi-443602`
-- **Coder:** `2.38.6-1` Debian package (`v2.38.6+db7c30f`); systemd service
-  `coder`, binary `/usr/bin/coder`
+- **Coder:** official Debian package; systemd service `coder`, binary
+  `/usr/bin/coder`. Check the running version with `coder version` or
+  `/api/v2/buildinfo` rather than recording it here.
 - **IPs:** internal `10.178.0.2`, external `34.64.48.125` (reserved as
   static address `coder-server-ip` in `asia-northeast3` — do not release
   it; DNS points at it)
@@ -84,28 +85,6 @@ maintenance window. Resume normal checks as soon as the API is healthy.
 Recovery requires the matching pre-upgrade database and binary; do not
 downgrade just the package after database migrations. Delete the backup and
 snapshot once the new version has run cleanly for about a week.
-
-### Upgrade on 2026-11-05
-
-- Upgraded from `2.37.9-1` to the stable `2.38.6-1` package after verifying
-  the official release SHA-256. Maintenance ran from 20:53:45 to 20:57:09 UTC.
-- Cold backup, including the database, configuration and previous binary:
-  `/var/backups/coder/pre-v2.38.6-20261105T205345Z` on `coder-server` (root-only).
-- Disk snapshot: `coder-pre-v2386-20261105t205345z`, stored in
-  `southamerica-east1`; verified `READY` before installing the package.
-  Retain both recovery copies until at least 2026-11-12 and a clean week of use.
-  As of 2026-11-16 the server still runs 2.38.6 with no rollback, so both are
-  due for deletion; no deletion has been recorded.
-- `/healthz`, dashboard, build info, authenticated workspace listing and
-  `coder ssh dev -- hostname` passed. Coder and Caddy configuration checksums
-  matched, and the backup checksums passed.
-- Workspace `dev` stayed on build 305. All eight #55 paired-run worker
-  processes survived; only their supervisors were paused, with a 15-minute
-  automatic resume fallback. The supervisors were resumed and the fallback
-  timer stopped after the API recovered.
-- The workspace CLI was updated to `2.38.6`. No workspace update was
-  triggered; the workspace agent moved to `2.38.6` on a later start
-  (confirmed on build 321, 2026-11-15).
 
 ## Moving to another zone
 
