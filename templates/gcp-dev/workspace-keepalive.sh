@@ -243,16 +243,23 @@ if 10 <= elapsed <= 900:  # otherwise the average is meaningless; next time
             percent = (ticks - prev['cpu'][key]) / hz / elapsed * 100
             if percent >= threshold:
                 busy.append((percent, where[key]))
-os.makedirs(os.path.dirname(state_path), exist_ok=True)
-with open(state_path + '.tmp', 'w') as f:
-    json.dump({'at': now, 'cpu': cpu}, f)
-os.replace(state_path + '.tmp', state_path)
+# Redroid run supervisors also call this every minute and stop their run if
+# it fails, so overlapping checks each write their own temporary file, and a
+# failed save only skips one average.
+try:
+    os.makedirs(os.path.dirname(state_path), exist_ok=True)
+    tmp = f'{state_path}.{os.getpid()}.tmp'
+    with open(tmp, 'w') as f:
+        json.dump({'at': now, 'cpu': cpu}, f)
+    os.replace(tmp, state_path)
+except OSError:
+    pass
 if busy:
     percent, cwd = max(busy)
     more = f' ({len(busy)} commands)' if len(busy) > 1 else ''
     print(f'Claude Code command in {cwd} using {percent:.0f}% CPU{more}')
 PYCPU
-)
+) || commands=''  # never fail the check (and a Redroid run) over this signal
   [[ -z $commands ]] || reasons+=("$commands")
 
   # Typing in any terminal on this machine: Orca, SSH, or tmux. Linux updates
