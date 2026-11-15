@@ -6,7 +6,9 @@
 # user timer runs this every five minutes. If a Claude Code or Codex session
 # recorded work, or someone typed in a terminal, in the last 10 minutes, it
 # moves the Coder deadline to an hour from now. It never moves a deadline
-# earlier. Bounded Redroid run leases also count (see docs/redroid.md).
+# earlier. Bounded Redroid run leases also count (see docs/redroid.md), as do
+# Claude Code commands (build, test, eval) that are busy using CPU, since an
+# agent waiting on a command writes nothing to its log.
 # A connected app, screen redraws, scheduled checks, and input to an
 # agent's terminal don't count: an idle agent redraws its screen and can run
 # checks on a timer, and a sleeping laptop briefly reconnects.
@@ -20,6 +22,7 @@ set -euo pipefail
 CONFIG="$HOME/.config/workspace-keepalive/env"
 WORK_WINDOW_MINUTES="${WORK_WINDOW_MINUTES:-10}"
 EXTEND_MINUTES="${EXTEND_MINUTES:-60}"
+AGENT_CPU_PERCENT="${AGENT_CPU_PERCENT:-3}"
 # Leave the deadline alone when it is already within this of the target, so
 # the API is written about once per timer run at most.
 SLACK_MINUTES=5
@@ -180,6 +183,85 @@ if work:
 ' "$WORK_WINDOW_MINUTES")
     [[ -z $agents ]] || reasons+=("$agents")
   fi
+
+  # Agent commands: a Claude Code agent at any depth writes nothing to its log
+  # while one of its commands runs, so a long build, test, or eval looks idle
+  # above. Count a command Claude Code is running (foreground or background)
+  # if its process tree averaged AGENT_CPU_PERCENT of a core since the last
+  # check. Wait loops polling for something else (sleep, grep, pgrep, gh pr
+  # checks) measured under 1% and don't count, so a forgotten watcher can't
+  # keep the VM up. Commands running over 12 hours never count.
+  local commands
+  commands=$(python3 - "$AGENT_CPU_PERCENT" "$HOME/.local/state/workspace-keepalive/agent-cpu.json" <<'PYCPU'
+import json, os, sys, time
+threshold, state_path = float(sys.argv[1]), sys.argv[2]
+hz, uid, now = os.sysconf('SC_CLK_TCK'), os.getuid(), time.time()
+uptime = float(open('/proc/uptime').read().split()[0])
+procs = {}
+for pid in filter(str.isdigit, os.listdir('/proc')):
+    try:
+        if os.stat(f'/proc/{pid}').st_uid != uid:
+            continue
+        stat = open(f'/proc/{pid}/stat').read().rsplit(')', 1)[1].split()
+        comm = open(f'/proc/{pid}/comm').read().strip()
+        cmd = open(f'/proc/{pid}/cmdline', 'rb').read()
+    except OSError:  # exited meanwhile
+        continue
+    # ppid; CPU of the process and of its finished children; start time.
+    procs[int(pid)] = (int(stat[1]), sum(map(int, stat[11:15])), stat[19], comm, cmd)
+children = {}
+for pid, (ppid, *_) in procs.items():
+    children.setdefault(ppid, []).append(pid)
+# Claude Code runs each command in a shell that sources its shell snapshot.
+marker = os.path.expanduser('~/.claude/shell-snapshots/snapshot-').encode()
+cpu, where = {}, {}
+for pid, (ppid, _, start, _, cmd) in procs.items():
+    if (marker not in cmd
+            or procs.get(ppid, (0, 0, '', ''))[3] != 'claude'
+            or uptime - int(start) / hz > 12 * 3600):
+        continue
+    ticks, todo = 0, [pid]
+    while todo:
+        p = todo.pop()
+        ticks += procs[p][1]
+        todo += children.get(p, [])
+    key = f'{pid}:{start}'
+    cpu[key] = ticks
+    try:
+        where[key] = os.readlink(f'/proc/{pid}/cwd').replace(os.path.expanduser('~'), '~', 1)
+    except OSError:
+        where[key] = '?'
+try:
+    with open(state_path) as f:
+        prev = json.load(f)
+except (OSError, ValueError):
+    prev = {}
+busy = []
+elapsed = now - prev.get('at', 0)
+if 10 <= elapsed <= 900:  # otherwise the average is meaningless; next time
+    for key, ticks in cpu.items():
+        if key in prev.get('cpu', {}):
+            percent = (ticks - prev['cpu'][key]) / hz / elapsed * 100
+            if percent >= threshold:
+                busy.append((percent, where[key]))
+# Redroid run supervisors also call this every minute and stop their run if
+# it fails, so overlapping checks each write their own temporary file, and a
+# failed save only skips one average.
+try:
+    os.makedirs(os.path.dirname(state_path), exist_ok=True)
+    tmp = f'{state_path}.{os.getpid()}.tmp'
+    with open(tmp, 'w') as f:
+        json.dump({'at': now, 'cpu': cpu}, f)
+    os.replace(tmp, state_path)
+except OSError:
+    pass
+if busy:
+    percent, cwd = max(busy)
+    more = f' ({len(busy)} commands)' if len(busy) > 1 else ''
+    print(f'Claude Code command in {cwd} using {percent:.0f}% CPU{more}')
+PYCPU
+) || commands=''  # never fail the check (and a Redroid run) over this signal
+  [[ -z $commands ]] || reasons+=("$commands")
 
   # Typing in any terminal on this machine: Orca, SSH, or tmux. Linux updates
   # a terminal's access time whenever a program reads input from it, and

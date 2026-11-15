@@ -43,8 +43,9 @@ A fresh workspace disk needs a few manual logins and key restores; see the
 [new-disk checklist](docs/new-disk-checklist.md).
 
 The workspace uses one-hour auto-stop. A template-installed keep-alive extends
-the deadline while Claude Code or Codex is working or someone is typing in a
-terminal; other long tasks need manual extensions.
+the deadline while Claude Code or Codex is working, a Claude Code command is
+busy, or someone is typing in a terminal; other long tasks need manual
+extensions.
 Bounded Android runs use `redroid-fleet run --minutes N -- COMMAND`; idle
 containers do not keep the VM awake. For unattended work,
 see [workspace lifetime and sessions](docs/coder-server.md#workspace-lifetime-and-sessions).

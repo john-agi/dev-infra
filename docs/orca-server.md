@@ -78,6 +78,19 @@ in the last 10 minutes:
   Codex: Orca, SSH, or tmux. Linux updates a terminal's access time whenever a
   program reads input from it.
 
+It also counts a command that Claude Code is running, foreground or
+background, at any agent depth, whose process tree averaged at least 3% of a
+core since the previous check. An agent waiting on a command writes nothing
+to its log until the command finishes, so before this a long build, test, or
+eval run by a subagent's subagent looked idle, and the VM could stop partway
+through it. Wait loops that only poll for something else (`sleep`, `grep`,
+`pgrep`, `gh pr checks`) measured under 1% of a core and don't count, so a
+forgotten watcher can't keep the VM up. A command counts only during its
+first 12 hours. Long jobs started outside Claude Code (Codex commands,
+`nohup`, tmux) and low-CPU work such as an eval mostly waiting on remote
+APIs still need a [Redroid lease](redroid.md#isolated-adb-and-workspace-lifetime)
+or a manual extension.
+
 While in use, it moves the Coder deadline to an hour from now. It never moves a
 deadline earlier, so manual extensions still work. When no activity check or
 bounded Redroid lease applies, it leaves the deadline alone. Without a lease,

@@ -102,6 +102,39 @@ class FleetTests(unittest.TestCase):
                 r = subprocess.run(['bash', str(job), '--dry-run'], env=env, text=True, capture_output=True, check=True)
                 self.assertEqual('bounded Redroid run(s)' in r.stdout, accepted, r.stdout)
 
+    @unittest.skipUnless(Path('/proc/uptime').exists(), 'Linux /proc')
+    def test_keepalive_counts_busy_agent_commands_not_wait_loops(self):
+        # An agent blocked on a long command writes nothing to its log; the
+        # command itself must keep the workspace up, but only while it works.
+        job = Path(__file__).resolve().parents[2] / 'templates/gcp-dev/workspace-keepalive.sh'
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            config = home / '.config/workspace-keepalive/env'
+            config.parent.mkdir(parents=True)
+            config.write_text('CODER_URL=http://unused.invalid\nWORKSPACE_ID=test\nCODER_TOKEN=test\n')
+            bindir = home / 'bin'
+            bindir.mkdir()
+            curl = bindir / 'curl'
+            body = json.dumps(dict(latest_build=dict(transition="start", status="running", deadline="2099-01-01T00:00:00Z")))
+            curl.write_text("#!/usr/bin/env python3\nprint(" + repr(body) + ")\nprint(200)\n")
+            curl.chmod(0o755)
+            (bindir / 'claude').symlink_to(shutil.which('bash'))  # process name "claude"
+            env = dict(os.environ, HOME=d, PATH=str(bindir)+os.pathsep+os.environ['PATH'])
+            wrap = f'bash -c "source {d}/.claude/shell-snapshots/snapshot-bash-1.sh 2>/dev/null; {{}}"; true'
+            for command, counted in [('while :; do :; done', True), ('while :; do sleep 1; done', False)]:
+                agent = subprocess.Popen([str(bindir / 'claude'), '-c', wrap.format(command)], start_new_session=True)
+                try:
+                    time.sleep(0.5)
+                    run = lambda: subprocess.run(['bash', str(job), '--dry-run'], env=env, text=True,
+                                                 capture_output=True, check=True).stdout
+                    self.assertNotIn('Claude Code command', run())  # first sight: no average yet
+                    time.sleep(11)
+                    self.assertEqual('Claude Code command' in run(), counted)
+                finally:
+                    os.killpg(agent.pid, 9)
+                    agent.wait()
+                (home / '.local/state/workspace-keepalive/agent-cpu.json').unlink()
+
     def test_management_lock_prevents_concurrent_mutations(self):
         with tempfile.TemporaryDirectory() as d, patch.object(f, 'STATE', Path(d)), \
                 patch.object(f.sys, 'platform', 'linux'), \
