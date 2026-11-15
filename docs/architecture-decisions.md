@@ -189,8 +189,9 @@ maintained inventory covering skills, MCP servers, plugins, and connectors.
   is work: a Claude Code or Codex session recorded activity, or someone typed
   in a terminal, in the last 10 minutes
   ([details](orca-server.md#keep-alive)). Scheduled checks alone don't count.
-  Bounded [Redroid runs](redroid.md) also count; other long jobs without
-  agent work or typing still need a manual extension.
+  Bounded [Redroid runs](redroid.md) and CPU-busy Claude Code commands also
+  count; other long jobs without agent work or typing still need a manual
+  extension.
 - **Sessions:** tmux is installed, but agents are not automatically started
   in it. Surviving an SSH disconnect and preventing VM shutdown are separate
   requirements.

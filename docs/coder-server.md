@@ -145,9 +145,9 @@ disconnecting SSH or closing the laptop. tmux is installed by the
 bootstrap, but agents are not automatically launched inside it. The Coder
 workspace is configured for one-hour auto-stop. The template's
 [keep-alive](orca-server.md#keep-alive) extends the deadline while a Claude
-Code or Codex session is working or someone is typing in a terminal on the VM,
-including tmux sessions over SSH. Long jobs that run without either
-still need manual extensions. This schedule is configured in Coder, outside the
+Code or Codex session is working, a Claude Code command is busy, or someone is
+typing in a terminal on the VM, including tmux sessions over SSH. Other long
+jobs still need manual extensions. This schedule is configured in Coder, outside the
 Terraform template.
 
 Completion alerts from `slackme` do not extend the deadline or keep the
