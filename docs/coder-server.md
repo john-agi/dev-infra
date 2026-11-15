@@ -57,6 +57,13 @@ Tailscale on the workspace is for [Android device access](adb.md) and the
 
 ## Upgrading Coder
 
+Check for active `redroid-fleet run` supervisors before stopping Coder. They
+call `workspace-keepalive` every minute and terminate their worker processes
+if the Coder API is unavailable. Schedule maintenance between runs, or arrange
+a bounded pause of just the supervisors with an automatic resume fallback,
+after confirming that the workspace deadline and run budgets cover the entire
+maintenance window. Resume normal checks as soon as the API is healthy.
+
 1. Download the official `coder_<version>_linux_amd64.deb` and verify it
    against the release's published SHA-256 before any downtime.
 2. Stop Coder and its embedded PostgreSQL, then back up
@@ -77,6 +84,28 @@ Tailscale on the workspace is for [Android device access](adb.md) and the
 Recovery requires the matching pre-upgrade database and binary; do not
 downgrade just the package after database migrations. Delete the backup and
 snapshot once the new version has run cleanly for about a week.
+
+### Upgrade on 2026-11-05
+
+- Upgraded from `2.37.9-1` to the stable `2.38.6-1` package after verifying
+  the official release SHA-256. Maintenance ran from 20:53:45 to 20:57:09 UTC.
+- Cold backup, including the database, configuration and previous binary:
+  `/var/backups/coder/pre-v2.38.6-20261105T205345Z` on `coder-server` (root-only).
+- Disk snapshot: `coder-pre-v2386-20261105t205345z`, stored in
+  `southamerica-east1`; verified `READY` before installing the package.
+  Retain both recovery copies until at least 2026-11-12 and a clean week of use.
+  As of 2026-11-16 the server still runs 2.38.6 with no rollback, so both are
+  due for deletion; no deletion has been recorded.
+- `/healthz`, dashboard, build info, authenticated workspace listing and
+  `coder ssh dev -- hostname` passed. Coder and Caddy configuration checksums
+  matched, and the backup checksums passed.
+- Workspace `dev` stayed on build 305. All eight #55 paired-run worker
+  processes survived; only their supervisors were paused, with a 15-minute
+  automatic resume fallback. The supervisors were resumed and the fallback
+  timer stopped after the API recovered.
+- The workspace CLI was updated to `2.38.6`. No workspace update was
+  triggered; the workspace agent moved to `2.38.6` on a later start
+  (confirmed on build 321, 2026-11-15).
 
 ## Moving to another zone
 
