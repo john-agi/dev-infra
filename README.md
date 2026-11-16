@@ -42,12 +42,9 @@ quick summary, current decisions, and expandable supporting detail.
 A fresh workspace disk needs a few manual logins and key restores; see the
 [new-disk checklist](docs/new-disk-checklist.md).
 
-The workspace uses one-hour auto-stop. A template-installed keep-alive extends
-the deadline while Claude Code or Codex is working, a Claude Code command is
-busy, or someone is typing in a terminal; other long tasks need manual
-extensions.
-Bounded Android runs use `redroid-fleet run --minutes N -- COMMAND`; idle
-containers do not keep the VM awake. For unattended work,
+The workspace has no auto-stop: it runs until stopped manually with
+`coder stop dev`. Time-limited Android runs use
+`redroid-fleet run --minutes N -- COMMAND`. For unattended work,
 see [workspace lifetime and sessions](docs/coder-server.md#workspace-lifetime-and-sessions).
 
 ## Deployment facts
@@ -55,8 +52,7 @@ see [workspace lifetime and sessions](docs/coder-server.md#workspace-lifetime-an
 Configuration, upgrades, and disk moves are covered in
 [the Coder operations notes](docs/coder-server.md).
 
-The template also sets up an Orca remote server and its
-keep-alive on every start; see [Orca server operations](docs/orca-server.md).
+The template also sets up an Orca remote server on every start; see [Orca server operations](docs/orca-server.md).
 
 - Control plane: `coder-server` VM (e2-medium) in `flight-agi-443602`,
   zone `asia-northeast3-a`, systemd service `coder`, config at
@@ -89,8 +85,6 @@ cloudflared tunnel --url http://localhost:3000
 This [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
 needs no account or domain. The printed URL is public and lasts only while
 the process and workspace are running. Quick Tunnels do not support SSE.
-Tunnel traffic alone does not extend Coder's auto-stop deadline; see
-[workspace lifetime](docs/coder-server.md#workspace-lifetime-and-sessions).
 
 For a stable hostname, configure a
 [named tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/)

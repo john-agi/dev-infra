@@ -13,8 +13,7 @@ and what to revisit.
   I usually keep the largest available VM; frequent resizing is inconvenient.
 - **Working well:** both agent CLIs, heavy parallel builds, local Android
   device access, and Slack notifications when long tasks finish.
-- **Still open:** secrets/configuration, coordinating 10–20 agents, and
-  keeping long tasks alive beyond the one-hour auto-stop deadline.
+- **Still open:** secrets/configuration and coordinating 10–20 agents.
 - **Optional:** phone control. Notifications are useful today; resuming
   Coder-hosted agents from a phone is not working and is lower priority.
 
@@ -38,12 +37,8 @@ and what to revisit.
    application secrets across development, CI, and production.
 2. **Agent coordination:** track tasks and requests for attention without
    reconstructing context in every terminal tab.
-3. **Workspace lifetime:** find a reliable way to keep the VM running for
-   tasks longer than an hour, while retaining useful auto-stop behavior.
-   The keep-alive covers agent work, typing, and bounded Redroid run leases.
-   Other unattended jobs still need a manual extension.
-4. **Automation:** connect task handoffs, approvals, notifications, and
-   workspace lifetime into a repeatable flow. Phone control can follow later.
+3. **Automation:** connect task handoffs, approvals, and notifications into
+   a repeatable flow. Phone control can follow later.
 
 The sections below preserve the supporting detail. Operational instructions
 live in [Coder operations](coder-server.md) and [ADB setup](adb.md).
@@ -120,7 +115,8 @@ continuity across those changes and control over the surrounding tools.
   state and requires care with simultaneous work in the same repositories.
   It provides less isolation than a fresh VM for each session.
 - **Files persist; processes do not survive shutdown.** Terminal sessions
-  must survive client disconnects, and the VM deadline must cover the task.
+  must survive client disconnects, and the VM must stay on until the task
+  finishes.
 - **More compute creates more coordination work:** 10–20 agents are easy
   to start, but tracking them and answering each one requires attention
   and context switching.
@@ -181,17 +177,11 @@ maintained inventory covering skills, MCP servers, plugins, and connectors.
 ## Long tasks and notifications
 
 <details>
-<summary>One-hour auto-stop, manual extensions, and Slack alerts</summary>
+<summary>Always-on workspace, manual stops, and Slack alerts</summary>
 
-- **Current setting:** one-hour auto-stop, configured in Coder outside the
-  Terraform template.
-- **Keep-alive:** a template-installed job extends the deadline while there
-  is work: a Claude Code or Codex session recorded activity, or someone typed
-  in a terminal, in the last 10 minutes
-  ([details](orca-server.md#keep-alive)). Scheduled checks alone don't count.
-  Bounded [Redroid runs](redroid.md) and CPU-busy Claude Code commands also
-  count; other long jobs without agent work or typing still need a manual
-  extension.
+- **Current setting:** no auto-stop. The workspace runs until it is stopped
+  manually, so long tasks never lose the VM partway through. Idle hours cost
+  compute. The setting is in Coder, outside the Terraform template.
 - **Sessions:** tmux is installed, but agents are not automatically started
   in it. Surviving an SSH disconnect and preventing VM shutdown are separate
   requirements.

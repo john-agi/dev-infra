@@ -58,12 +58,9 @@ Tailscale on the workspace is for [Android device access](adb.md) and the
 
 ## Upgrading Coder
 
-Check for active `redroid-fleet run` supervisors before stopping Coder. They
-call `workspace-keepalive` every minute and terminate their worker processes
-if the Coder API is unavailable. Schedule maintenance between runs, or arrange
-a bounded pause of just the supervisors with an automatic resume fallback,
-after confirming that the workspace deadline and run budgets cover the entire
-maintenance window. Resume normal checks as soon as the API is healthy.
+Stopping Coder leaves the workspace VM and its processes running;
+`coder ssh` and web terminal sessions disconnect until it is back, so run long
+work in tmux or Orca.
 
 1. Download the official `coder_<version>_linux_amd64.deb` and verify it
    against the release's published SHA-256 before any downtime.
@@ -137,7 +134,7 @@ updates at a planned restart.
 ## Local Android fleet
 
 The [Redroid fleet](redroid.md) runs directly on the workspace VM with local
-ADB, persistent data, pinned Android 16 and a bounded keepalive for runs. It
+ADB, persistent data, pinned Android 16 and time-limited runs. It
 uses Binder/ashmem rather than KVM. The template ships the fleet files and
 host setup; the running workspace can receive those files without a build.
 Publishing a template version does not restart the workspace.
@@ -150,16 +147,17 @@ tools; it does not preserve running processes through a VM shutdown.
 
 Use a persistent terminal session such as tmux for work that must survive
 disconnecting SSH or closing the laptop. tmux is installed by the
-bootstrap, but agents are not automatically launched inside it. The Coder
-workspace is configured for one-hour auto-stop. The template's
-[keep-alive](orca-server.md#keep-alive) extends the deadline while a Claude
-Code or Codex session is working, a Claude Code command is busy, or someone is
-typing in a terminal on the VM, including tmux sessions over SSH. Other long
-jobs still need manual extensions. This schedule is configured in Coder, outside the
-Terraform template.
+bootstrap, but agents are not automatically launched inside it.
 
-Completion alerts from `slackme` do not extend the deadline or keep the
-workspace running.
+The workspace has no auto-stop and runs until stopped manually
+(`coder stop dev`, or the dashboard). The template's default TTL and the
+workspace's stop schedule are both off; they are set in Coder, outside the
+Terraform template:
+
+```sh
+coder templates edit gcp-dev --default-ttl 0s --activity-bump 0s
+coder schedule stop dev manual
+```
 
 This addresses remote agent and build execution. USB Android device access
 still requires the Mac to be awake and connected, as described in
