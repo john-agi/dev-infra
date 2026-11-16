@@ -13,7 +13,6 @@ import subprocess
 import sys
 import threading
 import time
-import uuid
 import zlib
 
 ROOT = Path(__file__).resolve().parent
@@ -195,40 +194,21 @@ def run_bounded(minutes, command):
         command = command[1:]
     if not command or not 1 <= minutes <= 720:
         raise RuntimeError('run requires --minutes 1..720 -- COMMAND [ARGS]')
-    keepalive = Path.home() / '.local/bin/workspace-keepalive'
-    if not keepalive.is_file() or 'redroid-fleet/runs' not in keepalive.read_text():
-        raise RuntimeError('Install the template keepalive with Redroid run support first')
-    runs = STATE / 'runs'
-    runs.mkdir(parents=True, exist_ok=True, mode=0o700)
-    lease = runs / f'{uuid.uuid4().hex}.json'
     expiry = time.time() + minutes * 60
     proc = subprocess.Popen(command, env=ENV, start_new_session=True)
     def cancel(*_):
         raise KeyboardInterrupt
     previous = {s: signal.signal(s, cancel) for s in (signal.SIGTERM, signal.SIGINT)}
-    started = Path(f'/proc/{os.getpid()}/stat').read_text().rsplit(')', 1)[1].split()[19]
-    boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     try:
-        last_check = 0
         while proc.poll() is None:
-            now = time.time()
-            if now >= expiry:
+            if time.time() >= expiry:
                 raise TimeoutError(f'Run reached {minutes}-minute limit')
-            tmp = lease.with_suffix('.tmp')
-            tmp.write_text(json.dumps(dict(pid=os.getpid(), start=started, boot=boot,
-                                           heartbeat=now, expires=expiry)))
-            tmp.replace(lease)
-            if now - last_check >= 60:
-                # Fail closed if the deadline cannot be maintained.
-                call([keepalive], timeout=55)
-                last_check = now
             try:
                 proc.wait(timeout=min(30, max(0.1, expiry - time.time())))
             except subprocess.TimeoutExpired:
                 pass
         return proc.returncode
     finally:
-        lease.unlink(missing_ok=True)
         # Kill remaining descendants even if their immediate parent exited.
         try:
             os.killpg(proc.pid, signal.SIGTERM)
@@ -260,7 +240,7 @@ def main():
     s = sub.add_parser('adb')
     s.add_argument('device', type=device_id)
     s.add_argument('args', nargs=argparse.REMAINDER)
-    s = sub.add_parser('run', help='bounded workload + workspace lease; use inside tmux')
+    s = sub.add_parser('run', help='time-limited workload; use inside tmux')
     s.add_argument('--minutes', type=int, required=True)
     s.add_argument('command', nargs=argparse.REMAINDER)
     a = p.parse_args()

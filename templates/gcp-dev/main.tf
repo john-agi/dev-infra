@@ -111,7 +111,7 @@ data "coder_parameter" "restore_snapshot" {
 
 # Persistent root disk: the workspace's files and installed environment survive
 # compute replacement. Running processes do not survive a workspace stop.
-# Session/deadline handling: docs/coder-server.md#workspace-lifetime-and-sessions.
+# Session handling: docs/coder-server.md#workspace-lifetime-and-sessions.
 resource "google_compute_disk" "root" {
   name     = "coder-${data.coder_workspace.me.id}-root"
   type     = "pd-balanced"
@@ -177,52 +177,14 @@ resource "coder_env" "workspace_timezone" {
   value    = local.timezone
 }
 
-# Orca remote server and its keep-alive: docs/orca-server.md. Both run on every
-# start, so a recreated workspace sets them up again. Joining Tailscale and
+# Orca remote server: docs/orca-server.md. It runs on every start, so a
+# recreated workspace sets it up again. Joining Tailscale and
 # pairing Orca clients stay manual because they need sign-in.
 resource "coder_script" "orca_server" {
   agent_id     = coder_agent.main.id
   display_name = "Orca server"
   run_on_start = true
   script       = file("${path.module}/orca-server.sh")
-}
-
-# Coder extends the auto-stop deadline only for traffic through its own tunnel
-# and never sees Orca's Tailscale connections, so this job extends it instead.
-# It authenticates as the workspace owner with the session token Coder
-# regenerates on every start; anything on the VM can read it.
-resource "coder_env" "keepalive_coder_url" {
-  agent_id = coder_agent.main.id
-  name     = "WORKSPACE_KEEPALIVE_CODER_URL"
-  value    = data.coder_workspace.me.access_url
-}
-
-resource "coder_env" "keepalive_workspace_id" {
-  agent_id = coder_agent.main.id
-  name     = "WORKSPACE_KEEPALIVE_WORKSPACE_ID"
-  value    = data.coder_workspace.me.id
-}
-
-resource "coder_env" "keepalive_token" {
-  agent_id = coder_agent.main.id
-  name     = "WORKSPACE_KEEPALIVE_TOKEN"
-  value    = data.coder_workspace_owner.me.session_token
-}
-
-resource "coder_script" "workspace_keepalive" {
-  agent_id     = coder_agent.main.id
-  display_name = "Workspace keep-alive"
-  run_on_start = true
-  script       = <<-EOT
-    #!/usr/bin/env bash
-    set -euo pipefail
-    job=$(mktemp)
-    trap 'rm -f "$job"' EXIT
-    base64 -d > "$job" <<'JOB'
-    ${base64encode(file("${path.module}/workspace-keepalive.sh"))}
-    JOB
-    bash "$job" install
-  EOT
 }
 
 # Embed the reviewed fleet files in the template without a runtime Git fetch.

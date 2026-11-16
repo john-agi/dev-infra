@@ -1,6 +1,6 @@
 # New-disk checklist
 
-The template rebuilds tools, repositories, the Orca service, the keepalive and
+The template rebuilds tools, repositories, the Orca service and
 the Redroid host setup on every start. A brand-new root disk (new workspace,
 or one created without `restore_snapshot`) also needs the manual steps below,
 run on the workspace after its first start. A disk restored from a snapshot

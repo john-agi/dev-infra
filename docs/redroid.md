@@ -52,10 +52,8 @@ For a long task, run this inside tmux, replacing the runner path:
 redroid-fleet run --minutes 120 -- python3 /path/to/runner.py
 ```
 
-This supplies the local ADB environment and maintains a bounded workspace
-keepalive while the task runs. At the time limit it terminates the task.
-Idle containers alone do not keep Coder awake, and devices must be started
-explicitly after a workspace restart.
+This supplies the local ADB environment and terminates the task at the time
+limit. Devices must be started explicitly after a workspace restart.
 
 The repository on this VM is `~/dev/dev-infra`; this runbook is
 `~/dev/dev-infra/docs/redroid.md`. The installed runtime files live in
@@ -135,22 +133,14 @@ redroid-fleet run --minutes 120 -- python3 /path/to/runner.py
 ```
 
 The wrapper supplies the local ADB environment and SDK PATH. Choose serials
-explicitly in your runner. It writes a lease while its child runs, with a
-30-second heartbeat, process start identity, boot ID, and a maximum duration of
-12 hours. The existing workspace keepalive checks these leases in addition to
-its agent/typing checks; scheduled checks alone still do not count. Stale leases
-expire after three minutes, and previous-boot/reused-PID leases do not count.
-An immediate API check and a check each minute fail the run if keepalive fails.
-A run timeout terminates its process group, removes the lease and returns 124;
-normal completion returns the child status. Daemonizing outside that process
+explicitly in your runner. The limit is 1 to 720 minutes. A run timeout
+terminates its process group and returns 124; normal completion returns the
+child status. Daemonizing outside that process
 group is unsupported. Use tmux to survive SSH disconnects.
 
-Running containers **alone do not extend the deadline**. Completion/timeout
-leaves the normal one-hour auto-stop window and other activity checks intact;
-it does not shorten somebody else's deadline. The wrapper leaves devices
-running for inspection. `stop` them when finished. Devices do not auto-start
-when Docker/the workspace restarts; start explicitly after each VM start.
-No permanent idle-shutdown setting is changed.
+The wrapper leaves devices running for inspection. `stop` them when
+finished. Devices do not auto-start when Docker/the workspace restarts; start
+explicitly after each VM start.
 
 ## Image and kernel requirements
 
@@ -347,12 +337,10 @@ use an unqualified `adb kill-server` in a shared shell.
 ## Publishing and live installation
 
 The Coder template embeds the exact Compose, manager, setup, and patch files;
-it installs them on starts without Git downloads or device auto-starts. The
-workspace keepalive honors the fleet's run leases. For an already running workspace, copy these files to
+it installs them on starts without Git downloads or device auto-starts. For an
+already running workspace, copy these files to
 `~/.local/share/redroid-fleet`, symlink `fleet.py` as
-`~/.local/bin/redroid-fleet`, install the updated `workspace-keepalive.sh` as
-`~/.local/bin/workspace-keepalive`, and run `redroid-fleet setup`. Its existing
-credential config and timer stay intact.
+`~/.local/bin/redroid-fleet`, and run `redroid-fleet setup`.
 
 A Compose change reaches a device only when Compose recreates its container:
 `recreate N`, or `start N`, which recreates every device from 1 to N whose
