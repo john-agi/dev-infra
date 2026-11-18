@@ -152,9 +152,10 @@ A separate root disk preserves repositories, tools, and caches
 across workspace stops and compute replacement. Snapshot restoration
 supports recovery and region moves.
 
-The template provisions a 512 GiB root disk for build caches and agent
-worktrees. Changing the size in the template does not resize an existing
-disk; that needs an in-place disk and filesystem expansion.
+The template provisions a 1 TiB root disk for build caches and agent
+worktrees. To grow a running workspace, resize the GCP disk, run
+`sudo growpart /dev/sda 1 && sudo resize2fs /dev/sda1` on the VM, and raise
+the size here to match; disks cannot shrink.
 
 | Purpose | Current tools |
 | --- | --- |

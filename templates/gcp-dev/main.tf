@@ -115,7 +115,7 @@ data "coder_parameter" "restore_snapshot" {
 resource "google_compute_disk" "root" {
   name     = "coder-${data.coder_workspace.me.id}-root"
   type     = "pd-balanced"
-  size     = 512
+  size     = 1024
   zone     = local.zone
   image    = data.coder_parameter.restore_snapshot.value == "" ? "ubuntu-os-cloud/ubuntu-2404-lts-amd64" : null
   snapshot = data.coder_parameter.restore_snapshot.value == "" ? null : data.coder_parameter.restore_snapshot.value
@@ -258,7 +258,6 @@ module "git-clone" {
     mobile-research   = "https://github.com/agi-inc/mobile-research"
     mobile-local      = "https://github.com/agi-inc/mobile-local"
     mobile-partner    = "https://github.com/agi-inc/mobile-partner"
-    agi-backend-rust  = "https://github.com/agi-inc/agi-backend-rust"
     eval-core         = "https://github.com/agi-inc/eval-core"
     Android-App-Graph = "https://github.com/agi-inc/Android-App-Graph"
     dev-infra         = "https://github.com/john-agi/dev-infra"
