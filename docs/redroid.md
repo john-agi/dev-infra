@@ -1,6 +1,6 @@
 # Local Android fleet on Coder
 
-Run these commands on `john-agi/dev` (`coder-john-agi-dev`, `asia-northeast3-a`,
+Run these commands on `john-agi/dev` (`coder-john-agi-dev`, `southamerica-east1-a`,
 project `flight-agi-443602`). From the Mac, connect with `coder ssh dev`.
 The implementation lives in [`templates/gcp-dev/redroid`](../templates/gcp-dev/redroid),
 and the template installs it as `~/.local/bin/redroid-fleet` on workspace starts.

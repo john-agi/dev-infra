@@ -134,8 +134,8 @@ and [ADB setup](adb.md) for the operational details.
 <details>
 <summary>Workspace configuration and tool inventory</summary>
 
-The [template](../templates/gcp-dev/main.tf) offers N2 machines in Seoul
-(`asia-northeast3-a`): 8 vCPUs / 32 GB, 16 vCPUs / 64 GB, and 32 vCPUs /
+The [template](../templates/gcp-dev/main.tf) offers N2 machines in São Paulo
+(`southamerica-east1-a`): 8 vCPUs / 32 GB, 16 vCPUs / 64 GB, and 32 vCPUs /
 128 GB. The template default remains 16 / 64; my usual preference is the
 largest option.
 
