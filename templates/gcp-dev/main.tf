@@ -32,7 +32,7 @@ variable "op_token" {
 variable "zone" {
   description = "GCE zone for the workspace VM and its root disk."
   type        = string
-  default     = "asia-northeast3-a"
+  default     = "southamerica-east1-a"
 }
 
 locals {

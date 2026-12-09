@@ -51,7 +51,7 @@ awk -v l="$N2_LIMIT" -v m="$MIN_N2_CPUS" 'BEGIN{exit !(l>=m)}' \
 GIT_REV=$(git -C "$REPO_ROOT" rev-parse --short HEAD)
 [[ -z $(git -C "$REPO_ROOT" status --porcelain -- templates) ]] \
   || die "templates/ has uncommitted changes; commit them so the pushed version matches a revision"
-VERSION_NAME="move-${TARGET_REGION}-${GIT_REV}"
+VERSION_NAME="main-${GIT_REV}"
 
 cat <<EOF
   workspace: $WORKSPACE ($WS_ID, $WS_STATUS, $MACHINE_TYPE)
@@ -70,7 +70,7 @@ if [[ $WS_STATUS != stopped ]]; then
   log "Stopping $WORKSPACE"
   coder stop "$WORKSPACE" --yes
 fi
-log "Snapshotting $DISK as $SNAPSHOT (512 GiB; this takes a while)"
+log "Snapshotting $DISK as $SNAPSHOT (this takes a while)"
 g compute snapshots describe "$SNAPSHOT" >/dev/null 2>&1 \
   || g compute snapshots create "$SNAPSHOT" --source-disk="$DISK" \
        --source-disk-zone="$SOURCE_ZONE" --labels=purpose=coder-sandbox
