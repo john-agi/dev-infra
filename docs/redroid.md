@@ -1,5 +1,10 @@
 # Local Android fleet on Coder
 
+**Custom Android 17:** read [host protection and the incident runbook](redroid-safety.md)
+before operating custom images. This page's stock Android 16 fleet is a
+separate workload and must not replace Android 17 tests. All newly managed
+devices require explicit host guards and use SIGKILL when stopped.
+
 Run these commands on `john-agi/dev` (`coder-john-agi-dev`, `southamerica-east1-a`,
 project `flight-agi-443602`). From the Mac, connect with `coder ssh dev`.
 The implementation lives in [`templates/gcp-dev/redroid`](../templates/gcp-dev/redroid),
@@ -231,10 +236,10 @@ SurfaceFlinger reads the property once, when it starts. Redroid's init turns
 only `androidboot.*` boot arguments into properties, so Compose's `local-prop`
 config writes `/data/local.prop` instead, which init loads on this userdebug
 image before SurfaceFlinger starts. Compose writes the file whenever `up`
-starts a container: `start`, `recreate`, and the first `start` after `reset`.
-`restart` keeps the container and the file already in `/data`. A container
-created from a Compose file without the config, or a `/data` replaced from an
-archive and then restarted, runs with prediction on until `recreate`. Compose
+starts a container: `start`, `restart`, `recreate`, and the first `start` after
+`reset`. Managed `restart` now recreates the container with current protection
+and reapplies this config. A direct Docker start bypasses that configuration
+step and must not be used to repair an old device. Compose
 replaces the whole file each time it writes it, so other overrides belong in
 the `local-prop` config, not in a device's `/data/local.prop`.
 
@@ -344,9 +349,11 @@ already running workspace, copy these files to
 
 A Compose change reaches a device only when Compose recreates its container:
 `recreate N`, or `start N`, which recreates every device from 1 to N whose
-configuration differs, running ones included. `restart` keeps the existing
-container. Install a Compose change while no run depends on devices that
-`start` would recreate, then recreate each device.
+configuration differs, running ones included. Managed `restart` and `recreate`
+kill the selected device, then recreate it to apply the current host guards
+while retaining its data volume. Install changes at a planned device boundary.
+Legacy containers without the required protection are refused by `start`;
+use the reviewed recreation path before starting them.
 
 Publish through `coder templates push gcp-dev --directory templates/gcp-dev
 --variable project_id=flight-agi-443602`. This does not apply a workspace build.

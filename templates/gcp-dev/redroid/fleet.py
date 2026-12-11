@@ -29,6 +29,52 @@ COMPOSE = ['docker', 'compose', '--project-name', 'redroid-fleet',
            '--file', str(ROOT / 'compose.yaml')]
 # Compose installs /data/local.prop to turn this off; see docs/redroid.md.
 PREDICTION = 'debug.sf.predict_hwc_composition_strategy'
+GUARD = 'redroid-host-guard'
+SECCOMP = Path('/etc/redroid/shutdown-seccomp.json')
+PROBE = Path('/etc/redroid/host-guard-probe')
+STOCK_IMAGE = 'redroid/redroid@sha256:18eaf7058f1fbe17378106daa9c02936a7d293e71325db432462086854d9e9f0'
+
+
+def guard_options():
+    return ['--security-opt', f'apparmor={GUARD}',
+            '--security-opt', f'seccomp={SECCOMP}']
+
+
+def check_guard_config(container):
+    """Refuse legacy containers even if a current Compose file is safe."""
+    host = container['HostConfig']
+    options = host.get('SecurityOpt') or []
+    policies = [x.split('=', 1)[1] for x in options if x.startswith('seccomp=')]
+    expected = json.loads((ROOT / 'shutdown-seccomp.json').read_text())
+    try:
+        policy_ok = len(policies) == 1 and json.loads(policies[0]) == expected
+    except (ValueError, TypeError):
+        policy_ok = False
+    if (f'apparmor={GUARD}' not in options or not policy_ok
+            or container['Config'].get('StopSignal') != 'SIGKILL'
+            or host.get('RestartPolicy', {}).get('Name') != 'no'
+            or host.get('PidMode') == 'host' or host.get('CgroupnsMode') != 'private'):
+        raise RuntimeError(f'{container["Name"]} lacks reviewed host protection; '
+                           'do not start it directly. Recreate through the managed runtime.')
+
+
+def probe_guard(image):
+    """Only the static probe runs; Android init never runs in this container."""
+    if json.loads(SECCOMP.read_text()) != json.loads((ROOT / 'shutdown-seccomp.json').read_text()):
+        raise RuntimeError('Installed seccomp policy differs; run managed host setup')
+    for binary in (PROBE, PROBE.with_name('host-guard-probe32')):
+        call(['docker', 'run', '--rm', '--pull=never', '--privileged', '--network=none',
+              '--restart=no', *guard_options(), '--mount',
+              f'type=bind,src={binary},dst=/guard-probe,readonly',
+              '--entrypoint=/guard-probe', image], timeout=30)
+
+
+def stop_devices(ids):
+    selected = {name(i) for i in ids}
+    running = [x['Id'] for x in inspect()
+               if x['Name'].lstrip('/') in selected and x['State']['Running']]
+    if running:
+        call(['docker', 'kill', '--signal=KILL', *running], timeout=30)
 
 
 def call(args, capture=False, check=True, timeout=120, text=True, **kwargs):
@@ -120,7 +166,10 @@ def complete_png(data: bytes) -> bool:
     return False
 
 
-def ready(i: int, seconds: float = 240) -> None:
+def ready(i: int, seconds: float = 240, *, device_name=None, device_serial=None,
+          require_prediction=True, alive=None) -> None:
+    device_name = device_name or name(i)
+    device_serial = device_serial or serial(i)
     end = time.monotonic() + seconds
     last = 'deadline expired'
     probes = (
@@ -130,12 +179,16 @@ def ready(i: int, seconds: float = 240) -> None:
         ('display', ('exec-out', 'screencap', '-p'), True),
     )
     while time.monotonic() < end:
+        if alive is not None and not alive():
+            raise RuntimeError(f'{device_name} exited during boot; inspect logs before another start')
         stage = 'ADB connect'
         try:
-            adb('connect', serial(i), capture=True, check=False,
+            adb('connect', device_serial, capture=True, check=False,
                 timeout=bounded_timeout(end, 8), deadline=end)
             for stage, command, binary in probes:
-                r = adb('-s', serial(i), *command, capture=True, check=False,
+                if stage == 'prediction' and not require_prediction:
+                    continue
+                r = adb('-s', device_serial, *command, capture=True, check=False,
                         timeout=bounded_timeout(end, 10), deadline=end, text=not binary)
                 last = f'{stage}: rc={r.returncode}, stdout={r.stdout[:256]!r}, stderr={r.stderr[:256]!r}'
                 if r.returncode != 0 or r.stderr:
@@ -149,7 +202,7 @@ def ready(i: int, seconds: float = 240) -> None:
                     # waiting cannot change this value during this boot.
                     if r.stdout.strip() != '0':
                         raise RuntimeError(
-                            f'{name(i)} has {PREDICTION}={r.stdout.strip()!r}, not 0; '
+                            f'{device_name} has {PREDICTION}={r.stdout.strip()!r}, not 0; '
                             f'run `redroid-fleet recreate {i}` to install /data/local.prop')
                 elif stage == 'window':
                     if (not r.stdout.lstrip().startswith('WINDOW MANAGER WINDOWS (dumpsys window windows)')
@@ -159,19 +212,25 @@ def ready(i: int, seconds: float = 240) -> None:
                     break
             else:
                 bounded_timeout(end, None)
-                print(f'{name(i)} ready {serial(i)}', flush=True)
+                print(f'{device_name} ready {device_serial}', flush=True)
                 return
         except subprocess.TimeoutExpired as error:
             stdout = error.stdout[:256] if error.stdout is not None else None
             stderr = error.stderr[:256] if error.stderr is not None else None
             last = f'{stage}: timed out; stdout={stdout!r}, stderr={stderr!r}'
         time.sleep(min(2, max(0, end - time.monotonic())))
-    raise RuntimeError(f'{name(i)} not ready after {seconds}s: {last}')
+    raise RuntimeError(f'{device_name} not ready after {seconds}s: {last}')
 
 
-def preflight(ids):
+def preflight(ids, replacing=False):
     call(['systemctl', 'is-active', '--quiet', 'redroid-fleet.slice'])
-    running = {x['Name'].lstrip('/') for x in inspect() if x['State']['Running']}
+    containers = inspect()
+    if not replacing:
+        for container in containers:
+            if container['Name'].lstrip('/') in {name(i) for i in ids}:
+                check_guard_config(container)
+    probe_guard(STOCK_IMAGE)
+    running = {x['Name'].lstrip('/') for x in containers if x['State']['Running']}
     missing = [i for i in ids if name(i) not in running]
     for i in missing:
         with socket.socket() as s:
@@ -283,16 +342,16 @@ def main():
                 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
                     list(pool.map(ready, batch))
         elif a.action == 'stop':
-            call(COMPOSE + ['stop', *map(name, a.devices)])
+            stop_devices(a.devices or range(1, 21))
         elif a.action in ('restart', 'recreate'):
-            preflight([a.device])
-            cmd = ['restart'] if a.action == 'restart' else ['up', '-d', '--pull', 'never', '--force-recreate']
-            call(COMPOSE + cmd + [name(a.device)])
+            stop_devices([a.device])
+            preflight([a.device], replacing=True)
+            call(COMPOSE + ['up', '-d', '--pull', 'never', '--force-recreate', name(a.device)])
             ready(a.device)
         elif a.action == 'reset':
             if a.confirm != name(a.device):
                 p.error('--confirm must equal the exact device name, e.g. redroid-01')
-            call(COMPOSE + ['stop', name(a.device)])
+            stop_devices([a.device])
             call(COMPOSE + ['rm', '-f', name(a.device)])
             call(['docker', 'volume', 'rm', f'redroid-data-{a.device:02d}'])
             print(f'{name(a.device)} reset; start it explicitly when needed')

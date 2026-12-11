@@ -203,9 +203,10 @@ resource "coder_script" "redroid_fleet" {
     ${filebase64("${path.module}/redroid/${name}")}
     FLEET_FILE
     %{endfor~}
-    chmod 755 "$dest/fleet.py" "$dest/setup-host.sh" "$dest/baseline.py"
+    chmod 755 "$dest/fleet.py" "$dest/setup-host.sh" "$dest/baseline.py" "$dest/redroid17.py"
     ln -sfn "$dest/fleet.py" "$HOME/.local/bin/redroid-fleet"
     ln -sfn "$dest/baseline.py" "$HOME/.local/bin/redroid-baseline"
+    ln -sfn "$dest/redroid17.py" "$HOME/.local/bin/redroid17"
     sudo -n bash "$dest/setup-host.sh"
   EOT
 }
@@ -295,7 +296,8 @@ resource "google_compute_instance" "dev" {
     source      = google_compute_disk.root.name
   }
 
-  # N2 was selected for nested virtualization for Android emulator workloads.
+  # Requested at the VM level, but effective org policy blocks it as of
+  # 2026-12-11. No /dev/kvm in the guest. See docs/redroid-safety.md.
   advanced_machine_features {
     enable_nested_virtualization = true
   }

@@ -1,0 +1,20 @@
+diff --git a/libs/ui/GraphicBufferMapper.cpp b/libs/ui/GraphicBufferMapper.cpp
+--- a/libs/ui/GraphicBufferMapper.cpp
++++ b/libs/ui/GraphicBufferMapper.cpp
+@@ -21,6 +21,7 @@
+ //#define LOG_NDEBUG 0
+ 
+ #include <ui/GraphicBufferMapper.h>
++#include <android-base/properties.h>
+ 
+ #include <grallocusage/GrallocUsageConversion.h>
+ 
+@@ -54,6 +55,8 @@
+ ANDROID_SINGLETON_STATIC_INSTANCE( GraphicBufferMapper )
+ 
+ static bool requireMapper4() {
++    // Redroid uses its software HIDL 2.x mapper on hosts without a GPU.
++    if (android::base::GetProperty("ro.hardware", "") == "redroid") return false;
+     return android_get_device_api_level() >= 36 && flags::require_gralloc4_or_newer();
+ }
+ 

@@ -1,0 +1,23 @@
+{
+  "defaultAction": "SCMP_ACT_ALLOW",
+  "architectures": ["SCMP_ARCH_X86_64", "SCMP_ARCH_X86", "SCMP_ARCH_X32"],
+  "syscalls": [
+    {
+      "names": ["ioctl"],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 1,
+      "args": [
+        {"index": 1, "value": 4294967295, "valueTwo": 2147768445, "op": "SCMP_CMP_MASKED_EQ"}
+      ]
+    },
+    {
+      "names": ["reboot"],
+      "action": "SCMP_ACT_KILL_PROCESS"
+    },
+    {
+      "names": ["kexec_load", "kexec_file_load"],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 1
+    }
+  ]
+}

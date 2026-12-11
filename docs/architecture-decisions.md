@@ -26,7 +26,7 @@ and what to revisit.
 | Compute | Usually use the largest option. The savings from frequent resizing have not justified the restarts and interruption. |
 | Agents | Keep Codex and Claude Code, existing subscriptions, and the ability to switch between them. |
 | Access | Terminal and file browser are useful. VS Code desktop and code-server remain under evaluation. |
-| Android fleet | Run pinned Redroid Android 16 containers on the existing Coder VM using localhost ADB and persistent `/data`; validate representative concurrency separately from idle capacity. See [setup and measurements](redroid.md). |
+| Android fleet | Keep Redroid on the existing Coder VM with localhost ADB and persistent `/data`. Custom Android 17 is required for current Computer Control tests; the stock Android 16 fleet remains separate. Explicit host protections are mandatory. See [incident, policy and safety](redroid-safety.md) and [stock fleet measurements](redroid.md). |
 | App baseline | Preserve the sealed twelve-app baseline in a private, versioned GitHub release. The template installs a hash-pinned recovery command; downloading or restoring device content remains explicit. See [backup and recovery](redroid-baseline.md). |
 | Notifications | Keep `slackme` for task-completion alerts. It currently meets the need for phone notifications. |
 | Secrets | 1Password is implemented. Infisical is the recommended candidate to pilot; the final choice remains open. |
@@ -139,14 +139,13 @@ The [template](../templates/gcp-dev/main.tf) offers N2 machines in São Paulo
 128 GB. The template default remains 16 / 64; my usual preference is the
 largest option.
 
-The template enables nested virtualization for Android emulator workloads,
-but it does not take effect: the organization enforces
-`compute.disableNestedVirtualization`, so the VM has no `vmx` CPU flag or
-`/dev/kvm`, and the emulator cannot use hardware acceleration. My account
-can read the project's policy but not change it. An organization policy
-administrator must stop enforcing the constraint for `flight-agi-443602`;
-then restart the workspace and confirm `grep -c vmx /proc/cpuinfo` is
-nonzero.
+The VM requests nested virtualization, but the effective organization policy
+`compute.disableNestedVirtualization` was confirmed enforced on 2026-12-11.
+The guest has no `vmx`/`svm` flags or `/dev/kvm`; a standard emulator cannot
+use hardware acceleration. The selected solution is custom Android 17
+Redroid, which does not need KVM. Do not repeat emulator installation or
+policy investigations unless policy/VM configuration changes. See the
+[dated evidence and recheck condition](redroid-safety.md#deployment-and-nested-virtualization-verified-facts).
 
 A separate root disk preserves repositories, tools, and caches
 across workspace stops and compute replacement. Snapshot restoration

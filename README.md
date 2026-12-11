@@ -33,6 +33,8 @@ quick summary, current decisions, and expandable supporting detail.
 
 - `templates/gcp-dev/redroid/` — a digest-pinned local Android fleet; see
   [Redroid setup and commands](docs/redroid.md).
+  For custom Android 17, first read [host protection, incident findings and
+  confirmed nested-virtualization policy](docs/redroid-safety.md).
   The [sealed app baseline and recovery command](docs/redroid-baseline.md)
   preserve the twelve-app synthetic dataset independently of the workspace disk.
 

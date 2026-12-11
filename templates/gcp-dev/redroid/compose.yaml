@@ -5,6 +5,10 @@ x-device: &device
   platform: linux/amd64
   pull_policy: never
   privileged: true
+  cgroup: private
+  security_opt:
+    - apparmor=redroid-host-guard
+    - seccomp=/etc/redroid/shutdown-seccomp.json
   cgroup_parent: redroid-fleet.slice
   cpus: 2
   mem_limit: 4g
@@ -12,7 +16,8 @@ x-device: &device
   pids_limit: 2048
   # Keep stopped fleets stopped through workspace restarts.
   restart: "no"
-  stop_grace_period: 30s
+  # Android's graceful shutdown is unsafe on a shared host kernel.
+  stop_signal: SIGKILL
   command:
     - androidboot.use_memfd=1
     - androidboot.redroid_gpu_mode=guest

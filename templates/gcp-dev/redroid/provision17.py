@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""One-time protected r1 provisioning from a retained stopped custom container.
+
+Refuses to replace an existing target. Images/data are never removed. Run on
+the workspace after host setup; normal app sessions use redroid17 instead.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import fleet
+import redroid17
+
+
+def copy_from(container, source, destination):
+    fleet.call(['docker', 'cp', f'{container}:{source}', destination])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--source-container', required=True,
+                        help='retained stopped r1 container holding the privileged AGIAgent APK')
+    parser.add_argument('--libui-dir', type=Path, default=Path.home() / '.local/share/redroid17-libui',
+                        help='artifacts produced by build-libui17.sh')
+    args = parser.parse_args()
+    target, port, image = redroid17.DEVICES['cc']
+    if fleet.call(['docker', 'inspect', target], capture=True, check=False).returncode == 0:
+        parser.error(f'{target} already exists; provisioning never replaces an active or retained target')
+    source, = json.loads(fleet.call(['docker', 'inspect', args.source_container], capture=True).stdout)
+    if source['State']['Running'] or source['Image'] != image:
+        parser.error('Source must be stopped and use the pinned custom Android 17 r1 image')
+    for arch, expected in redroid17.LIBUI_HASHES.items():
+        library = args.libui_dir / arch / 'libui.so'
+        if not library.is_file() or hashlib.sha256(library.read_bytes()).hexdigest() != expected:
+            parser.error(f'{library} differs from the validated Android 17 compatibility build')
+    fleet.probe_guard(image)
+    for unit in ('redroid-fleet.slice', 'redroid-fleet-cc.slice'):
+        fleet.call(['systemctl', 'is-active', '--quiet', unit])
+    with tempfile.TemporaryDirectory(prefix='redroid17-provision-') as directory:
+        work = Path(directory)
+        copy_from(args.source_container, '/system/etc/init/hw/init.rc', work / 'init.rc')
+        copy_from(args.source_container, '/system/etc/init/netd.rc', work / 'netd.rc')
+        copy_from(args.source_container, '/vendor/etc/init/allocator.rc', work / 'allocator.rc')
+        for fragment in ('allocator.xml', 'mapper.minigbm.xml'):
+            copy_from(args.source_container, '/vendor/etc/vintf/manifest/' + fragment, work / fragment)
+        copy_from(args.source_container, '/system/system_ext/priv-app/AGIAgent', work / 'AGIAgent')
+        copy_from(args.source_container, '/system/system_ext/etc/permissions/privapp-permissions-agiagent.xml',
+                  work / 'privapp-permissions-agiagent.xml')
+        fleet.call(['python3', fleet.ROOT / 'patch-android17.py', work])
+        command = ['docker', 'create', '--name', target, '--pull=never', '--privileged',
+                   '--label=dev-infra.redroid-guard=2026-12-11', '--restart=no', '--stop-signal=SIGKILL',
+                   '--cgroupns=private', '--cgroup-parent=redroid-fleet-cc.slice',
+                   '--cpus=4', '--memory=8g', '--memory-swap=8g', '--pids-limit=2048',
+                   *fleet.guard_options(), '--publish', f'127.0.0.1:{port}:5555',
+                   '--mount', 'type=volume,src=redroid17-cc-data,dst=/data',
+                   '--log-opt=max-size=10m', '--log-opt=max-file=3', '--entrypoint=/guard-init']
+        for source_name, destination in [('host-guard-probe', '/guard-probe'),
+                                         ('host-guard-probe32', '/guard-probe32'),
+                                         ('android17-init', '/guard-init')]:
+            command += ['--mount', f'type=bind,src=/etc/redroid/{source_name},dst={destination},readonly']
+        command += [image, 'androidboot.use_memfd=1', 'androidboot.redroid_gpu_mode=guest',
+                    'androidboot.redroid_width=720', 'androidboot.redroid_height=1280',
+                    'androidboot.redroid_dpi=320', 'androidboot.redroid_fps=15']
+        fleet.call(command)
+        for path, destination in [('init.rc', '/system/etc/init/hw/init.rc'),
+                                  ('netd.rc', '/system/etc/init/netd.rc'),
+                                  ('allocator.rc', '/vendor/etc/init/allocator.rc'),
+                                  ('allocator.xml', '/vendor/etc/vintf/manifest/allocator.xml'),
+                                  ('mapper.minigbm.xml', '/vendor/etc/vintf/manifest/mapper.minigbm.xml'),
+                                  ('AGIAgent', '/system/system_ext/priv-app/'),
+                                  ('privapp-permissions-agiagent.xml', '/system/system_ext/etc/permissions/')]:
+            fleet.call(['docker', 'cp', work / path, f'{target}:{destination}'])
+        for arch in redroid17.LIBUI_HASHES:
+            fleet.call(['docker', 'cp', args.libui_dir / arch / 'libui.so',
+                        f'{target}:/{arch}/libui.so'])
+    redroid17.inspect_device('cc')
+    print('Provisioned cc, left stopped. Run redroid17 start cc, then validate app-specific behavior.')
+
+
+if __name__ == '__main__':
+    main()

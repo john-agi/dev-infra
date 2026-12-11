@@ -48,6 +48,30 @@ modprobe binder_linux devices=binder,hwbinder,vndbinder
 grep -qw binder /proc/filesystems
 modprobe iptable_filter
 modprobe ip6table_filter
+modprobe af_key
+printf 'af_key\n' > /etc/modules-load.d/redroid-android17.conf
+# Privileged containers ignore Docker's default profiles. Install explicit
+# profiles and a harmless runtime probe; launchers must opt into both profiles.
+command -v apparmor_parser >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get \
+  -o DPkg::Lock::Timeout=120 install --no-upgrade --no-install-recommends -y apparmor
+[[ $(cat /sys/module/apparmor/parameters/enabled) == Y ]] || {
+  echo 'Redroid requires enforcing AppArmor; refusing an unprotected setup' >&2; exit 1;
+}
+install -d -m 755 /etc/redroid
+install -m 644 "$script_dir/redroid-host-guard.apparmor" /etc/apparmor.d/redroid-host-guard
+install -m 644 "$script_dir/shutdown-seccomp.json" /etc/redroid/shutdown-seccomp.json
+apparmor_parser -r /etc/apparmor.d/redroid-host-guard
+gcc -static -O2 -Wall -Wextra "$script_dir/host-guard-probe.c" -o /etc/redroid/host-guard-probe.new
+chmod 755 /etc/redroid/host-guard-probe.new
+mv /etc/redroid/host-guard-probe.new /etc/redroid/host-guard-probe
+as --32 "$script_dir/host-guard-probe32.S" -o /etc/redroid/host-guard-probe32.o
+ld -m elf_i386 /etc/redroid/host-guard-probe32.o -o /etc/redroid/host-guard-probe32.new
+chmod 755 /etc/redroid/host-guard-probe32.new
+mv /etc/redroid/host-guard-probe32.new /etc/redroid/host-guard-probe32
+rm /etc/redroid/host-guard-probe32.o
+gcc -static -O2 -Wall -Wextra "$script_dir/android17-init.c" -o /etc/redroid/android17-init.new
+chmod 755 /etc/redroid/android17-init.new
+mv /etc/redroid/android17-init.new /etc/redroid/android17-init
 # Modern Redroid creates its own binderfs and Binder devices inside each
 # container. Never share Binder devices between Android instances.
 cat > /etc/systemd/system/redroid-fleet.slice <<'UNIT'
@@ -65,4 +89,17 @@ WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
 systemctl enable --now redroid-fleet.slice
+cat > /etc/systemd/system/redroid-fleet-cc.slice <<'UNIT'
+[Unit]
+Description=Custom Android 17 device budget outside its private cgroup namespace
+[Slice]
+CPUQuota=400%
+MemoryHigh=7G
+MemoryMax=8G
+TasksMax=4096
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now redroid-fleet-cc.slice
 printf 'Binder ready; fleet budget 20 CPUs / 64 GiB, no automatic device starts\n'

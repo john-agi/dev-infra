@@ -1,0 +1,25 @@
+# Privileged Android needs mounts and Binder. Keep that compatibility while
+# denying the host-global controls implicated in the 2026-12-11 incident.
+# This is accidental-failure containment, not a sandbox for hostile images.
+#include <tunables/global>
+profile redroid-host-guard flags=(attach_disconnected,mediate_deleted) {
+  file,
+  capability,
+  network,
+  mount,
+  umount,
+  pivot_root,
+  ptrace,
+  signal,
+  unix,
+  dbus,
+  deny /proc/sysrq-trigger rwklx,
+  deny /proc/sys/kernel/{sysrq,panic,panic_on_oops,panic_on_warn,core_pattern,modprobe,kexec_load_disabled,hardlockup_panic,softlockup_panic,hung_task_panic} w,
+  # Android init writes mmap entropy settings. Its static entrypoint shadows
+  # those two files with per-container tmpfs files, after checking host values.
+  deny /proc/sys/vm/{panic_on_oom,drop_caches} w,
+  deny /sys/kernel/security/** rwklx,
+  deny /sys/firmware/** rwklx,
+  deny /dev/sd{,**} rwklx,
+  deny /dev/nvme{,**} rwklx,
+}

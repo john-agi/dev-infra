@@ -47,18 +47,21 @@ class FleetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.object(f, 'STATE', Path(d)), \
                 patch.object(f.sys, 'platform', 'linux'), \
                 patch.object(f.sys, 'argv', ['fleet', 'reset', '20', '--confirm', 'redroid-20']), \
-                patch.object(f, 'call') as call:
+                patch.object(f, 'call') as call, patch.object(f, 'stop_devices') as stop:
             f.main()
+            stop.assert_called_once_with([20])
             self.assertEqual([c.args[0] for c in call.call_args_list], [
-                f.COMPOSE + ['stop', 'redroid-20'], f.COMPOSE + ['rm', '-f', 'redroid-20'],
+                f.COMPOSE + ['rm', '-f', 'redroid-20'],
                 ['docker', 'volume', 'rm', 'redroid-data-20']])
 
     def test_recreate_does_not_remove_data(self):
         with tempfile.TemporaryDirectory() as d, patch.object(f, 'STATE', Path(d)), \
                 patch.object(f.sys, 'platform', 'linux'), \
                 patch.object(f.sys, 'argv', ['fleet', 'recreate', '2']), \
-                patch.object(f, 'call') as call, patch.object(f, 'preflight'), patch.object(f, 'ready'):
+                patch.object(f, 'call') as call, patch.object(f, 'preflight'), patch.object(f, 'ready'), \
+                patch.object(f, 'stop_devices') as stop:
             f.main()
+            stop.assert_called_once_with([2])
             self.assertEqual(call.call_args.args[0][-6:],
                              ['up', '-d', '--pull', 'never', '--force-recreate', 'redroid-02'])
 
@@ -71,7 +74,42 @@ class FleetTests(unittest.TestCase):
         self.assertEqual(sorted(rendered['services']), [f.name(i) for i in range(1, 21)])
         for service in rendered['services'].values():
             self.assertEqual(service['configs'], [{'source': 'local-prop', 'target': '/data/local.prop'}])
+            self.assertEqual(service['stop_signal'], 'SIGKILL')
+            self.assertEqual(service['restart'], 'no')
+            self.assertEqual(service['cgroup'], 'private')
+            self.assertIn('apparmor=redroid-host-guard', service['security_opt'])
+            self.assertIn('seccomp=/etc/redroid/shutdown-seccomp.json', service['security_opt'])
         self.assertEqual(rendered['configs']['local-prop']['content'], f'{f.PREDICTION}=0\n')
+
+    def test_stop_kills_only_selected_running_devices(self):
+        containers = [
+            {'Id': 'one', 'Name': '/redroid-01', 'State': {'Running': True}},
+            {'Id': 'two', 'Name': '/redroid-02', 'State': {'Running': False}},
+            {'Id': 'three', 'Name': '/redroid-03', 'State': {'Running': True}},
+        ]
+        with patch.object(f, 'inspect', return_value=containers), patch.object(f, 'call') as call:
+            f.stop_devices([1, 2])
+            self.assertEqual(call.call_args.args[0], ['docker', 'kill', '--signal=KILL', 'one'])
+            call.reset_mock()
+            f.stop_devices([2])
+            call.assert_not_called()
+
+    def test_legacy_or_weakened_container_is_rejected(self):
+        policy = json.loads((f.ROOT / 'shutdown-seccomp.json').read_text())
+        safe = {'Name': '/redroid-01', 'Config': {'StopSignal': 'SIGKILL'},
+                'HostConfig': {'SecurityOpt': ['apparmor=redroid-host-guard', 'seccomp=' + json.dumps(policy)],
+                               'RestartPolicy': {'Name': 'no'}, 'CgroupnsMode': 'private'}}
+        f.check_guard_config(safe)
+        for field, value in [('SecurityOpt', ['label=disable']), ('RestartPolicy', {'Name': 'always'}),
+                             ('PidMode', 'host'), ('CgroupnsMode', 'host')]:
+            changed = json.loads(json.dumps(safe))
+            changed['HostConfig'][field] = value
+            with self.subTest(field=field), self.assertRaises(RuntimeError):
+                f.check_guard_config(changed)
+        changed = json.loads(json.dumps(safe))
+        changed['Config']['StopSignal'] = 'SIGTERM'
+        with self.assertRaises(RuntimeError):
+            f.check_guard_config(changed)
 
     def test_management_lock_prevents_concurrent_mutations(self):
         with tempfile.TemporaryDirectory() as d, patch.object(f, 'STATE', Path(d)), \

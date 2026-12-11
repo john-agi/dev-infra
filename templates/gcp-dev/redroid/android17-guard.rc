@@ -1,0 +1,18 @@
+# Prepend to the pinned image's /system/etc/init/hw/init.rc during provisioning.
+# Reapply private sysctl files after first-stage init mounts /proc.
+service redroid-host-guard-check /guard-init --check
+    user root
+    group root
+    disabled
+    oneshot
+    reboot_on_failure reboot,redroid-host-guard-failed
+
+on early-init
+    mount none /guard-state/mmap_rnd_bits /proc/sys/vm/mmap_rnd_bits bind
+    mount none /guard-state/mmap_rnd_compat_bits /proc/sys/vm/mmap_rnd_compat_bits bind
+    mount none /guard-state/unprivileged_bpf_disabled /proc/sys/kernel/unprivileged_bpf_disabled bind
+    exec_start redroid-host-guard-check
+
+# The same Redroid HWC2 driver needs the display-buffer workaround on API 37.
+on init
+    setprop debug.sf.predict_hwc_composition_strategy 0

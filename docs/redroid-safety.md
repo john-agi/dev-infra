@@ -1,0 +1,262 @@
+# Redroid host protection and the 2026-12-11 incident
+
+The required setup is **custom Android 17 Redroid on the existing Coder VM**.
+Keep its custom framework/system apps and persistent data. Android 16 and a
+stock Android Emulator do not satisfy this workload. No additional permanent
+VM is required.
+
+## Using the protected custom Android 17 device
+
+Inside the Coder VM:
+
+```sh
+~/.local/bin/redroid17 status cc
+~/.local/bin/redroid17 ready cc
+~/.local/bin/redroid17 adb cc shell getprop ro.build.version.sdk
+# Only if the provisioned device is stopped and you own its lifecycle:
+~/.local/bin/redroid17 start cc
+# At a planned boundary, retaining all data:
+~/.local/bin/redroid17 stop cc
+```
+
+Device `cc` is `redroid17-cc`, ADB `127.0.0.1:5617`, custom Android 17 / API
+37, image r1 listed below, volume `redroid17-cc-data`. Commands use the
+dedicated ADB server `127.0.0.1:5038`. The manager checks the immutable image,
+local port, guard configuration, private cgroup namespace and 4 CPU / 8 GiB /
+2048-task limits. `ready` also checks both guard probes inside Android, PID 1's
+enforcing profiles, boot completion, package/window services and a valid PNG.
+The original privileged AGIAgent APK and permission allowlist were copied
+from the retained original container into its protected replacement.
+
+Live validation on 2026-12-11 passed boot, package/window services, repeated
+PNG capture, Settings launch and return to Home, both ABI guard probes, private
+sysctl mounts and all four libui hashes. The runtime is available for app
+testing. Computer Control permissions/roles/session behavior and ARM native
+translation still require the app session's own validation; infrastructure
+readiness does not certify them.
+
+For a runner that invokes ADB directly:
+
+```sh
+(
+  eval "$(~/.local/bin/redroid17 env cc)"
+  export PATH="$HOME/android-sdk/platform-tools:$PATH"
+  adb -H 127.0.0.1 -P 5038 -s 127.0.0.1:5617 shell getprop sys.boot_completed
+  # Run TheAddress's device tests here, selecting this serial explicitly.
+)
+```
+
+`start` operates only an already provisioned protected container; it never
+creates a bare privileged replacement or follows a mutable image tag.
+`stop` sends SIGKILL to that exact container only. Neither command deletes
+data. If a newly started container fails readiness, `start` kills it and
+returns an error; it does not leave a failed boot retrying indefinitely.
+Original r2 and edge devices remain quarantined pending their own
+protected provisioning/validation; their old ports are not ready endpoints.
+Do not repair an app failure by starting those originals. New images and
+devices need an explicit infrastructure change and validation.
+
+For an infrastructure operator rebuilding the protected runtime from a retained
+stopped r1 container (target name must be absent):
+
+```sh
+sudo -n bash ~/.local/share/redroid-fleet/setup-host.sh
+bash ~/.local/share/redroid-fleet/build-libui17.sh ~/aosp/redroid-17
+python3 ~/.local/share/redroid-fleet/provision17.py \
+  --source-container quarantined-redroid17-cc-20261211
+redroid17 start cc
+```
+
+Provisioning verifies the source image ID, preserves the named data volume,
+copies the privileged AGIAgent APK/allowlist, and applies the reviewed init
+patches and rebuilt Android 17 graphics libraries. The build script requires
+the retained configured r1 source tree at frameworks/native revision
+`571d7546f7c109cde9cdba9d5b01b013c75e9b14`; it builds only libui and its
+dependencies, with 12 jobs by default. It never replaces an existing target, starts a quarantined source,
+or deletes images/volumes. Normal application work does not need provisioning.
+
+The template installs the manager and host guards on future workspace starts;
+it does not auto-start Android, download custom images or erase device data.
+Publishing the template does not require updating/restarting a running
+workspace; install reviewed runtime files live instead.
+
+## Deployment and nested virtualization: verified facts
+
+Checked 2026-12-11 in project `flight-agi-443602`:
+
+| Component | Instance | Zone |
+| --- | --- | --- |
+| Coder control plane | `coder-server` (e2-medium) | `southamerica-east1-a`, São Paulo |
+| Coder workspace john-agi/dev | `coder-john-agi-dev` (n2-standard-32) | `southamerica-east1-a`, São Paulo |
+
+The VM requests `advancedMachineFeatures.enableNestedVirtualization=true`.
+The **effective organization policy overrides that request**:
+
+```sh
+gcloud resource-manager org-policies describe \
+  constraints/compute.disableNestedVirtualization \
+  --project=flight-agi-443602 --effective --format=json
+```
+
+Observed result: `booleanPolicy.enforced: true`. Guest Linux
+`7.0.0-1021-gcp` exposes neither `vmx`/`svm` flags nor `/dev/kvm`. This blocks
+hardware-accelerated nested Android Emulator operation. Redroid shares the
+host kernel and does not require KVM. Do not keep reinstalling emulator/KVM
+packages or repeating policy checks. Revisit only after an explicit policy
+or VM configuration change, and verify both effective policy and guest KVM.
+
+## What caused the outage
+
+Starting `local/redroid:17.0.0-r2-cc` as an unconfined privileged container
+failed to create process groups under `/sys/fs/cgroup/system/uid_0` with
+`ENOENT`. Critical Android services, including `apexd-bootstrap`, failed.
+Android init's `reboot_on_failure` then entered its shutdown path:
+
+1. SysRq terminated host tasks, including workspace services.
+2. Android attempted to unmount `/data` and issued `EXT4_IOC_SHUTDOWN`.
+3. `/data` was a Docker volume on the workspace root ext4 filesystem. The
+   ioctl shut down that filesystem, causing host `Input/output error` and
+   loss of Coder/SSH access.
+
+A Docker privileged container shares the host kernel. A filesystem shutdown
+affects the underlying filesystem, not just the container's mount namespace.
+CPU/RAM limits, a private PID namespace, and a different Docker data volume
+alone do not prevent this failure.
+
+Serial logs captured the missing cgroup, failed critical service, SysRq and
+filesystem-shutdown sequence. Saved Claude Code **tool invocation records**
+identify the repeated starts: parent session
+`65cfa233-7c40-48a0-9c66-ae9e30c0d46c` in `~/dev/agi-mobile`, with worker
+`agent-ab9fe576ec23f0f06` explicitly starting `redroid17r2-cc` at
+04:19:49 UTC and 04:43:32 UTC (01:19:49 and 01:43:32 São Paulo).
+Another worker started its r2 run script at 04:07:26 UTC. The parent restored
+Docker services and started r1 devices between attempts. This attributes the
+commands to those sessions, not to a person manually requesting a crash.
+No new Coder build explained these repeated failures; build 328 remained
+current. The early guest reboot's individual initiator was not independently
+established. Later GCE reset/stop/start actions were infrastructure recovery.
+
+## What agents should and should not do
+
+- Use a reviewed, pinned image with **explicit** enforcing AppArmor and
+  seccomp profiles. Docker's defaults do not protect privileged containers.
+- Preserve separate `/data` volumes, local-only ADB, private namespaces,
+  resource limits, `restart=no`, and `SIGKILL` as the stop signal.
+- Stop a failed Android container once, retain bounded logs, and diagnose it.
+  Do not loop failed starts, reboot Android, bulk-restart containers, restart
+  Docker/containerd, or restart the workspace to repair an app test.
+- Never start `quarantined-*`, remove the protection options, or copy an old
+  bare `docker run --privileged` command. Do not prune images/data volumes.
+- A new custom image needs the harmless host-guard probe before its first
+  Android boot, then Android boot/package/window/display validation. Existing
+  app-specific Computer Control permissions, assistant role and behavior
+  still require the app's own tests.
+
+## Host guard
+
+`redroid-host-guard.apparmor` denies writable SysRq and selected host-global
+controls. `shutdown-seccomp.json` returns `EPERM` for the filesystem-shutdown
+ioctl (`0x8004587d`, including low-32-bit aliases) and kexec syscalls. A reboot
+syscall terminates its calling process with `SCMP_ACT_KILL_PROCESS`; Android
+PID 1 therefore exits instead of entering a recursive abort loop.
+The profile is explicitly supplied even when `--privileged` is needed for
+Binder/mount compatibility. These are protections against the observed
+accidental failure, **not isolation from a malicious privileged image**.
+
+`host-guard-probe.c` never writes SysRq. It checks that opening SysRq for
+writing is denied, tries the shutdown ioctl only on an anonymous memfd
+(never a disk-backed file), and checks that an ordinary pipe ioctl works.
+All three passed on the recovered host with Docker 29.7.1. This test must
+also pass inside each running Android container; PID 1 must retain enforcing
+AppArmor and seccomp filtering. Do not test protection by issuing real host
+shutdowns or by touching the live filesystem with that ioctl.
+
+The seccomp profile explicitly supports x86-64, i386 and x32. Omitting the
+compatibility architectures kills Android's 32-bit BoringSSL startup test
+with SIGSYS. That happened during initial guarded validation; the host
+remained healthy, and the profile was corrected before release. A separate
+static i386 probe verifies SysRq denial, filesystem-shutdown ioctl denial
+and an ordinary ioctl without requiring multilib libc. The 64-bit probe
+also checks a request with high bits set, preventing a truncation bypass.
+It verifies reboot filtering in a child using invalid reboot magic values;
+those values cannot reboot anything even if the filter is absent.
+
+The static custom entrypoint checks host mmap entropy (32/16) and that
+unprivileged BPF is disabled (1 or 2), then shadows those controls with private
+tmpfs files. The init rc patch reapplies their mounts after first-stage init
+mounts `/proc`, and fails the boot if they are missing. Android can write its
+expected values without retuning these host controls. The host's observed
+values remain 32/16/2. `netd` and `netd1shot` receive `CAP_BPF` inside the
+container so map creation can work while the host keeps unprivileged BPF
+disabled. Their original Android capability lists did not include it.
+
+The custom r1 image includes two graphics paths. On this GPU-less VM its
+minigbm allocator repeatedly exits and restarts SurfaceFlinger/zygote.
+Provisioning disables that allocator and removes its AIDL allocator and
+stable-C mapper declarations. The existing Redroid software HIDL allocator,
+mapper and composer remain. Android 17's libui normally requires mapper 4
+or newer at OS API 36+, even when the product's first API level is 34.
+`libui-redroid-mapper.patch` permits its existing Gralloc2 fallback only when
+`ro.hardware=redroid`; the framework remains Android 17 / API 37.
+Build and install both system and vendor copies, in both 32-bit and 64-bit
+forms: the hardware composer loads the vendor library. Readiness checks all
+four hashes. The init patch also disables HWC composition prediction, matching
+the existing workaround for Redroid's older software display driver.
+Do not add a GPU VM or change the image to Android 16 to address this conflict.
+
+The original custom framework image is retained; these versioned runtime
+patches live in `android17-init.c`, `android17-guard.rc` and `patch-android17.py`.
+The entrypoint also creates the `system` and `apps` roots in the private
+cgroup subtree before critical Android services start. r2 must still pass its
+own boot and app validation before being offered as a supported device.
+
+The initial AppArmor profile also blocked init's mandatory mmap entropy
+configuration. Its fatal handler recursively aborted when reboot returned
+EPERM, eventually producing `OOMKilled=true`. Increasing RAM did not fix
+that loop. Reboot filtering was changed to terminate the calling process,
+and the custom entrypoint handles mmap compatibility separately. This
+validation failure was contained; the host retained over 110 GiB available.
+The custom device has an 8 GiB / 4 CPU parent slice outside its private
+cgroup namespace, beneath the aggregate 64 GiB / 20 CPU fleet slice.
+
+The AppArmor profile belongs in `/etc/apparmor.d/redroid-host-guard` for
+loading after reboot; seccomp and the static probe live in `/etc/redroid`.
+The template setup installs these without restarting Docker or the VM.
+It also loads `af_key`, needed by Android 17 networking.
+
+Docker's [seccomp implementation](https://github.com/moby/moby/blob/master/daemon/seccomp_linux.go)
+loads an explicitly supplied profile for privileged containers. A separate
+[Android 17 container project](https://github.com/Etesian-design/redroid/blob/master/README.md)
+documents the same SysRq/filesystem-shutdown hazards and image-level init
+patches. We retain our required custom images and enforce the guard outside
+Android; its build should also remove host-global shutdown operations.
+
+## Recovery evidence and preserved data
+
+Both disk snapshots completed: `dev-root-prerecovery-20261211` and
+`dev-root-secondcrash-20261211`. The second recovery stopped the workspace,
+attached its root disk to a temporary rescue VM, disabled stale Docker
+restart state offline, then reattached the same root disk to the workspace.
+The temporary VM was for disk repair only, not Android hosting.
+
+Original Docker configurations are backed up under
+`/var/backups/coder-recovery-20261211/<container-id>/`. Six experimental
+containers were retained as `quarantined-<original-name>-20261211`, with
+restart disabled. Their images and named volumes remain intact. Private
+serial logs and authentication-bearing startup metadata are not committed.
+
+Custom image IDs retained locally:
+
+- r1: `sha256:cfe5c272ad10367dcfcab2f2b40db32fe721e4959a423d1c48fd07ce139f3153`
+- r2: `sha256:cf298b6f157582f10c807762b3eb36d2020270ebfc469b31130824d081235525`
+
+The live readiness note is `~/notes/workspace-recovery-2026-12-11.md`.
+The agreed handoff to Claude session `65cfa233-7c40-48a0-9c66-ae9e30c0d46c`
+uses `~/notes/agent-handoffs/redroid17-status.json`. That session polls once
+per minute while continuing host work. Only after device validation passes,
+write `redroid17-ready.md` in the same directory atomically, then atomically
+set `ready=true` in the JSON. The recipient validates readiness again and
+writes `redroid17-ack.md`. Never publish a ready file for a partial boot.
+Do not infer readiness merely from Docker being active. During recovery,
+other sessions can continue builds and non-device tests, then connect only
+to a device explicitly recorded as READY in that note.
