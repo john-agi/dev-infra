@@ -43,6 +43,35 @@ EventHub, which watches `/dev/input`, never sees them. The host udev rule
 installed by `setup-host.sh`. The helper matches containers by image or name,
 because `cc` runs from a pinned image ID.
 
+## Protected r2 device (provisioned, boot blocked)
+
+`r2` is `redroid17-r2`, ADB `127.0.0.1:5619`, image r2 (AOSP
+`android-17.0.0_r2`, build `CP4A.261205.010`), new empty volume
+`redroid17-r2-data`, own `redroid-fleet-r2.slice` (4 CPU / 8 GiB / 4096
+tasks) beneath the fleet slice. It has the same seccomp/AppArmor options, guarded
+entrypoint, private cgroup namespace, limits and init patches as `cc`, libui
+rebuilt from the r2 tree (frameworks/native `7152882`) and the r1 AGIAgent
+APK/allowlist. It was provisioned with:
+
+```sh
+python3 ~/.local/share/redroid-fleet/provision17.py --device r2 \
+  --source-container quarantined-redroid17r2-cc-20261211 \
+  --agiagent-container quarantined-redroid17-cc-20261211
+```
+
+Its single guarded boot on 2026-12-11 failed and was contained: `netd1shot`
+aborted in `getsockoptTest()` (tethering APEX `libnetd_updatable`), and
+`reboot_on_failure` started a shutdown. Android's `EXT4_IOC_SHUTDOWN` on
+`/data` returned `EPERM` and its reboot syscall killed PID 1 (exit 159,
+SIGSYS); the host and `cc` were unaffected. r2's netd BPF `getsockopt`
+program returns early outside the root network namespace
+(`isnt_root_netns`), so the self-test reads its sentinel back unchanged. r1's
+program has no such check. This is the r2 boot failure from the original
+outage, which the private cgroup roots alone do not fix. `redroid17 start r2`
+refuses until a patched tethering APEX (skipping that self-test outside the
+root netns) is built, reviewed and installed. Host networking is not an
+acceptable workaround.
+
 For a runner that invokes ADB directly:
 
 ```sh
@@ -59,8 +88,8 @@ creates a bare privileged replacement or follows a mutable image tag.
 `stop` sends SIGKILL to that exact container only. Neither command deletes
 data. If a newly started container fails readiness, `start` kills it and
 returns an error; it does not leave a failed boot retrying indefinitely.
-Original r2 and edge devices remain quarantined pending their own
-protected provisioning/validation; their old ports are not ready endpoints.
+Original r2 and edge devices remain quarantined; their old ports are not
+ready endpoints. The protected `r2` replacement is described below.
 Do not repair an app failure by starting those originals. New images and
 devices need an explicit infrastructure change and validation.
 

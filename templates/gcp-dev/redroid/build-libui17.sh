@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Rebuild only Android 17 libui from the retained, configured r1 AOSP tree.
+# Rebuild only Android 17 libui from a retained, configured r1 or r2 AOSP tree.
 # No repo sync, image replacement, container start, or workspace restart.
 set -euo pipefail
 script_dir=$(cd "$(dirname "$0")" && pwd)
-aosp_root=${1:?Usage: build-libui17.sh /path/to/configured/redroid-17 [artifact-directory]}
-artifact_dir=${2:-$HOME/.local/share/redroid17-libui}
+aosp_root=${1:?Usage: build-libui17.sh /path/to/configured/redroid-17[-r2] [artifact-directory]}
 native="$aosp_root/frameworks/native"
-expected=571d7546f7c109cde9cdba9d5b01b013c75e9b14
-[[ $(git -C "$native" rev-parse HEAD) == "$expected" ]] || {
-  echo 'Unexpected frameworks/native revision; review compatibility before rebuilding' >&2; exit 1;
-}
+case $(git -C "$native" rev-parse HEAD) in
+  571d7546f7c109cde9cdba9d5b01b013c75e9b14) default_dir=$HOME/.local/share/redroid17-libui ;;     # r1
+  7152882b49ff7505f5a5c2c7b2240c5ac3ca7b59) default_dir=$HOME/.local/share/redroid17-libui-r2 ;;  # r2
+  *) echo 'Unexpected frameworks/native revision; review compatibility before rebuilding' >&2; exit 1 ;;
+esac
+artifact_dir=${2:-$default_dir}
 if git -C "$native" apply --check "$script_dir/libui-redroid-mapper.patch"; then
   git -C "$native" apply "$script_dir/libui-redroid-mapper.patch"
 else

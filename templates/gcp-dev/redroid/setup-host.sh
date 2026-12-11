@@ -93,7 +93,8 @@ WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
 systemctl enable --now redroid-fleet.slice
-cat > /etc/systemd/system/redroid-fleet-cc.slice <<'UNIT'
+for device in cc r2; do
+cat > /etc/systemd/system/redroid-fleet-$device.slice <<'UNIT'
 [Unit]
 Description=Custom Android 17 device budget outside its private cgroup namespace
 [Slice]
@@ -104,6 +105,7 @@ TasksMax=4096
 [Install]
 WantedBy=multi-user.target
 UNIT
+done
 systemctl daemon-reload
-systemctl enable --now redroid-fleet-cc.slice
+systemctl enable --now redroid-fleet-cc.slice redroid-fleet-r2.slice
 printf 'Binder ready; fleet budget 20 CPUs / 64 GiB, no automatic device starts\n'
