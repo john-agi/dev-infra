@@ -35,6 +35,14 @@ testing. Computer Control permissions/roles/session behavior and ARM native
 translation still require the app session's own validation; infrastructure
 readiness does not certify them.
 
+Computer Control creates uinput devices. The image's `ueventd.rc` has no input
+subsystem rule, so Android's ueventd creates their nodes as `/dev/eventN`, and
+EventHub, which watches `/dev/input`, never sees them. The host udev rule
+`99-redroid-input.rules` runs `redroid-input-node` to add or remove
+`/dev/input/eventN` (root:input 0660) in each running Redroid container. Both are
+installed by `setup-host.sh`. The helper matches containers by image or name,
+because `cc` runs from a pinned image ID.
+
 For a runner that invokes ADB directly:
 
 ```sh

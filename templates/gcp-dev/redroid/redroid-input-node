@@ -1,0 +1,24 @@
+#!/bin/sh
+# Run (via systemd-run) by /etc/udev/rules.d/99-redroid-input.rules for host virtual input event nodes.
+# Redroid's ueventd.rc has no input subsystem rule, so ueventd creates uinput nodes as /dev/eventN, not
+# /dev/input/eventN; EventHub never sees Computer Control's virtual dpad/touchscreen and
+# VirtualDeviceManager times out. Create/remove the node in every running redroid container's /dev,
+# using host binaries through /proc/<pid>/root (never exec container binaries from here).
+# usage: redroid-input-node add|remove <eventN> [<major> <minor>]
+action=$1 name=$2 major=$3 minor=$4
+case "$name" in event[0-9]*) ;; *) exit 1;; esac
+# Match the name too: protected devices run from a pinned image ID, which docker ps shows without "redroid".
+for id in $(docker ps --format '{{.ID}} {{.Image}} {{.Names}}' | awk '$2 ~ /redroid/ || $3 ~ /redroid/ {print $1}'); do
+  pid=$(docker inspect -f '{{.State.Pid}}' "$id")
+  dir=/proc/$pid/root/dev/input
+  [ -d "/proc/$pid/root/dev" ] || continue
+  rm -f "$dir/$name"
+  if [ "$action" = add ]; then
+    # EventHub opens on IN_CREATE, so the node must appear with its final owner (1004 = AID_INPUT):
+    # build it outside /dev/input, then hard-link it in.
+    tmp=/proc/$pid/root/dev/.redroid-input-$name
+    rm -f "$tmp"; mkdir -p "$dir"
+    mknod -m 0660 "$tmp" c "$major" "$minor" && chown 0:1004 "$tmp" && ln "$tmp" "$dir/$name"
+    rm -f "$tmp"
+  fi
+done

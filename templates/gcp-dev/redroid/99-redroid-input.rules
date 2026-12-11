@@ -1,0 +1,4 @@
+# Mirror virtual (uinput) input event nodes into running redroid containers; see redroid-input-node.
+# systemd-run: udevd's sandbox (PrivateMounts, syscall filter) blocks nsenter and docker.
+SUBSYSTEM=="input", KERNEL=="event*", DEVPATH=="/devices/virtual/input/*", ACTION=="add", RUN+="/usr/bin/systemd-run --no-block --quiet --collect /usr/local/sbin/redroid-input-node add %k $major $minor"
+SUBSYSTEM=="input", KERNEL=="event*", DEVPATH=="/devices/virtual/input/*", ACTION=="remove", RUN+="/usr/bin/systemd-run --no-block --quiet --collect /usr/local/sbin/redroid-input-node remove %k"

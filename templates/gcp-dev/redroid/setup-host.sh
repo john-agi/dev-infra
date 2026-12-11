@@ -72,6 +72,10 @@ rm /etc/redroid/host-guard-probe32.o
 gcc -static -O2 -Wall -Wextra "$script_dir/android17-init.c" -o /etc/redroid/android17-init.new
 chmod 755 /etc/redroid/android17-init.new
 mv /etc/redroid/android17-init.new /etc/redroid/android17-init
+# Computer Control's uinput devices need /dev/input/eventN inside Android.
+install -m 755 "$script_dir/redroid-input-node" /usr/local/sbin/redroid-input-node
+install -m 644 "$script_dir/99-redroid-input.rules" /etc/udev/rules.d/99-redroid-input.rules
+udevadm control --reload
 # Modern Redroid creates its own binderfs and Binder devices inside each
 # container. Never share Binder devices between Android instances.
 cat > /etc/systemd/system/redroid-fleet.slice <<'UNIT'
