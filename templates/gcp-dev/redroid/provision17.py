@@ -89,6 +89,14 @@ def main():
         copy_from(agiagent, '/system/system_ext/priv-app/AGIAgent', work / 'AGIAgent')
         copy_from(agiagent, '/system/system_ext/etc/permissions/privapp-permissions-agiagent.xml',
                   work / 'privapp-permissions-agiagent.xml')
+        if args.device == 'r2':
+            allowlist = work / 'privapp-permissions-agiagent.xml'
+            granted = '        <permission name="android.permission.ACCESS_COMPUTER_CONTROL"/>\n'
+            text = allowlist.read_text()
+            if text.count(granted) != 1:
+                raise RuntimeError('Unexpected AGIAgent privapp allowlist; review it before patching')
+            allowlist.write_text(text.replace(
+                granted, granted + '        <permission name="android.permission.REAL_GET_TASKS"/>\n'))
         fleet.call(['python3', fleet.ROOT / 'patch-android17.py', work])
         command = ['docker', 'create', '--name', target, '--pull=never', '--privileged',
                    '--label=dev-infra.redroid-guard=2026-12-11', '--restart=no', '--stop-signal=SIGKILL',

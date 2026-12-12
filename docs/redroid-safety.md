@@ -115,6 +115,8 @@ checks its hash. Both rebuilt files (this `init` and the tethering APEX), their
 hashes and rebuild steps are kept in `templates/gcp-dev/redroid/r2-files/`. A first attempt that symlinked every entry made logd abort
 (boot 5). Boot 6 (2026-12-12 01:03Z) reached ready in 15 s.
 
+r2 test-device deviation from stock: `provision17.py` adds `REAL_GET_TASKS` to the AGIAgent privapp allowlist (applied live 2026-12-12), so agi-mobile #193 (B2B-227) can detect the user's own task, which a session reuses and destroys on close.
+
 r2 app status (origin/main a7c81a5f): the /data update stays privileged with
 ACCESS_COMPUTER_CONTROL granted, and the ASSISTANT role is held. Computer Control
 sessions do not open. r2's extension (API v5) lacks
