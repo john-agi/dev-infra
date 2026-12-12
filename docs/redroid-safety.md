@@ -86,8 +86,20 @@ image has a real `/etc` directory instead of the build's `/etc -> /system/etc`
 symlink, so `/etc/core.protolog.pb` is rejected and the `SecurityException`
 kills system_server. WM Shell's `/system_ext/etc/wmshell.protolog.pb`
 canonicalizes to `/system/system_ext/etc/` and may fail the same check.
-Readiness timed out and the tooling killed r2. `redroid17 start r2` refuses
-again pending a reviewed fix.
+Readiness timed out and the tooling killed r2.
+
+Boots 3-4 (2026-12-12 00:39Z/00:45Z) found the cause. Redroid's first-stage
+init (`system/core/init/first_stage_init.cpp`, "cgroup fix") bind-mounts
+`/system/etc` onto `/etc`. The kernel reports such files at the mount
+path, so `realpath("/etc/core.protolog.pb")` stays under `/etc/` even
+with `/etc` entries pointing elsewhere. A container-layer symlink tried in
+boot 3 was hidden by the mount and has no effect (it remains, inert, in
+`redroid17-r2`). r1 has the same mount but no trust check. No
+provisioning-only fix exists. Options: skip the bind mount when `/etc`
+already resolves to `/system/etc` (init rebuild), extend ProtoLog's trusted
+paths (framework rebuild), or ship an image whose `/etc` is the build's
+symlink. `redroid17 start r2` refuses pending that decision. Every r2 boot
+was contained; the host and `cc` were unaffected.
 
 For a runner that invokes ADB directly:
 

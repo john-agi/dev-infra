@@ -34,8 +34,8 @@ APEXES = {'cc': {}, 'r2': {'system/apex/com.android.tethering.apex': '46fdcec34b
 # The quarantined original r2 (port 5618) and edge devices stay retired.
 # A provisioned device whose boot is known to fail; start refuses it so a
 # contained failure is not repeated. See docs/redroid-safety.md.
-BLOCKED = {'r2': 'r2 boot 2 (patched tethering APEX) did not reach ready: adb stayed offline; '
-                 'see docs/redroid-safety.md before another boot'}
+BLOCKED = {'r2': 'r2 system_server crash-loops: Redroid first-stage init bind-mounts /system/etc on /etc, '
+                 'so r2 ProtoLog rejects /etc/core.protolog.pb; needs an init/framework or image fix'}
 
 
 def inspect_device(key):
