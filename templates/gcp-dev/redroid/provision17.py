@@ -93,7 +93,7 @@ def main():
         command = ['docker', 'create', '--name', target, '--pull=never', '--privileged',
                    '--label=dev-infra.redroid-guard=2026-12-11', '--restart=no', '--stop-signal=SIGKILL',
                    '--cgroupns=private', f'--cgroup-parent={redroid17.SLICES[args.device]}',
-                   '--cpus=4', '--memory=8g', '--memory-swap=8g', '--pids-limit=2048',
+                   '--cpus=4', '--memory=8g', '--memory-swap=8g', f'--pids-limit={redroid17.PIDS[args.device]}',
                    *fleet.guard_options(), '--publish', f'127.0.0.1:{port}:5555',
                    '--mount', f'type=volume,src={volume},dst=/data',
                    '--log-opt=max-size=10m', '--log-opt=max-file=3', '--entrypoint=/guard-init']

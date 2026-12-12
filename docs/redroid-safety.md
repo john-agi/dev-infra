@@ -119,6 +119,14 @@ the SDK reflects on, so it falls back. ComputerControlAppDeviceTest also
 fails earlier: r2's Screen automation settings page closes immediately.
 `/dev/input` mirroring into r2 was not exercised.
 
+r2's container PID limit is 4096 (cc keeps 2048), equal to its slice's
+TasksMax. A full ComputerControlDeviceTest suite exceeded 2048: each session
+leaks a thread, plus MediaFocus threads (1847 tasks idle after the suite, 1131
+after a fresh boot). `redroid17 limits r2` applies the configured limit in
+place with `docker update --pids-limit`, after the guard checks, and re-checks
+the device. Restart r2 (`redroid17 stop r2 && redroid17 start r2`) before a
+full device suite.
+
 For a runner that invokes ADB directly:
 
 ```sh

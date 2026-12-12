@@ -27,6 +27,10 @@ DEVICES = {'cc': ('redroid17-cc', 5617, IMAGE_R1), 'r2': ('redroid17-r2', 5619, 
 SLICES = {'cc': 'redroid-fleet-cc.slice', 'r2': 'redroid-fleet-r2.slice'}
 VOLUMES = {'cc': 'redroid17-cc-data', 'r2': 'redroid17-r2-data'}
 LIBUI = {'cc': LIBUI_HASHES, 'r2': LIBUI_HASHES_R2}
+# Container PID limits. A full ComputerControlDeviceTest suite on r2 exceeded
+# 2048 (1847 tasks idle after the suite; one leaked thread per session plus
+# MediaFocus threads), so r2 gets 4096, equal to its slice's TasksMax.
+PIDS = {'cc': 2048, 'r2': 4096}
 # r2 test-device deviations from stock, rebuilt from the r2 tree. Path in the
 # container -> reviewed SHA-256. The tethering APEX carries
 # netd-getsockopt-netns-r2.patch (skips one netd BPF self test outside the root
@@ -43,7 +47,7 @@ REPLACED = {'cc': {}, 'r2': {
 BLOCKED = {}
 
 
-def inspect_device(key):
+def inspect_device(key, check_pids=True):
     name, _, image = DEVICES[key]
     result = fleet.call(['docker', 'inspect', name], capture=True, check=False)
     if result.returncode:
@@ -58,7 +62,7 @@ def inspect_device(key):
             or host.get('Memory') != 8 * 1024**3
             or host.get('MemorySwap') != 8 * 1024**3
             or host.get('NanoCpus') != 4 * 10**9
-            or host.get('PidsLimit') != 2048):
+            or (check_pids and host.get('PidsLimit') != PIDS[key])):
         raise RuntimeError(f'{name} differs from the reviewed image, port or resource limits')
     if container['Config'].get('Entrypoint') != ['/guard-init']:
         raise RuntimeError('Custom Android requires the guarded entrypoint')
@@ -109,7 +113,7 @@ def ready(key):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('status', 'start', 'stop', 'ready', 'adb', 'logs', 'env'))
+    parser.add_argument('action', choices=('status', 'start', 'stop', 'ready', 'adb', 'logs', 'env', 'limits'))
     parser.add_argument('device', choices=DEVICES, nargs='?', default='cc')
     parser.add_argument('args', nargs=argparse.REMAINDER)
     args = parser.parse_args()
@@ -120,6 +124,18 @@ def main():
     if args.action == 'env':
         print(f'export ADB_SERVER_SOCKET={fleet.ADB_SOCKET}\nexport ANDROID_ADB_SERVER_PORT=5038\n'
               f'export ANDROID_SERIAL={serial}\nunset ADB_SERVER_HOST')
+        return 0
+    if args.action == 'limits':
+        # Apply the reviewed PID limit in place (live for a running device); every
+        # other protection must already match before and after.
+        fleet.STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with (fleet.STATE / 'management.lock').open('w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            container = inspect_device(args.device, check_pids=False)
+            if container['HostConfig'].get('PidsLimit') != PIDS[args.device]:
+                fleet.call(['docker', 'update', f'--pids-limit={PIDS[args.device]}', container['Id']])
+            inspect_device(args.device)
+        print(name, f'pids-limit={PIDS[args.device]}')
         return 0
     container = inspect_device(args.device)
     if args.action == 'status':
