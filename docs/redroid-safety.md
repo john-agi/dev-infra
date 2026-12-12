@@ -117,6 +117,8 @@ hashes and rebuild steps are kept in `templates/gcp-dev/redroid/r2-files/`. A fi
 
 r2 test-device deviation from stock: `provision17.py` adds `REAL_GET_TASKS` to the AGIAgent privapp allowlist (applied live 2026-12-12), so agi-mobile #193 (B2B-227) can detect the user's own task, which a session reuses and destroys on close.
 
+r2 test-device deviation from stock: r2's system `AGIAgent.apk` is a local aUserDebug build that requests `REAL_GET_TASKS` (applied live 2026-12-12, original kept off-repo), because Android grants a privileged permission to a /data update only when the system app requests it; rebuild it from agi-mobile main plus the `REAL_GET_TASKS` uses-permission in `androidagentnative/app/src/debug/AndroidManifest.xml`, signed with the same debug key (versionCode 1).
+
 r2 app status (origin/main a7c81a5f): the /data update stays privileged with
 ACCESS_COMPUTER_CONTROL granted, and the ASSISTANT role is held. Computer Control
 sessions do not open. r2's extension (API v5) lacks
