@@ -151,8 +151,12 @@ A separate root disk preserves repositories, tools, and caches
 across workspace stops and compute replacement. Snapshot restoration
 supports recovery and region moves.
 
-The template provisions a 1 TiB root disk for build caches and agent
-worktrees. To grow a running workspace, resize the GCP disk, run
+The template provisions a 2 TiB root disk for custom Android sources/builds,
+build caches and agent worktrees. The 1 TiB disk reached 96% usage on
+2026-12-11; the capacity increase targets roughly half the disk free without
+deleting required images, data or build trees. See the
+[storage breakdown and online expansion procedure](workspace-storage.md).
+To grow a running workspace, resize the GCP disk, run
 `sudo growpart /dev/sda 1 && sudo resize2fs /dev/sda1` on the VM, and raise
 the size here to match; disks cannot shrink.
 
