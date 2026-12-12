@@ -111,7 +111,8 @@ bind-mounts each `/system/etc` entry into it (libbase's `ReadFileToString`
 refuses a final symlink), and symlinks only `*.protolog.pb`, whose realpath is
 then under `/system/etc/`. The stripped `ramdisk/init` replaces `/init` via
 `provision17.py --replaced-dir ~/.local/share/redroid17-r2-files`; readiness
-checks its hash. A first attempt that symlinked every entry made logd abort
+checks its hash. Both rebuilt files (this `init` and the tethering APEX), their
+hashes and rebuild steps are kept in `templates/gcp-dev/redroid/r2-files/`. A first attempt that symlinked every entry made logd abort
 (boot 5). Boot 6 (2026-12-12 01:03Z) reached ready in 15 s.
 
 r2 app status (origin/main a7c81a5f): the /data update stays privileged with
