@@ -39,9 +39,12 @@ Computer Control creates uinput devices. The image's `ueventd.rc` has no input
 subsystem rule, so Android's ueventd creates their nodes as `/dev/eventN`, and
 EventHub, which watches `/dev/input`, never sees them. The host udev rule
 `99-redroid-input.rules` runs `redroid-input-node` to add or remove
-`/dev/input/eventN` (root:input 0660) in each running Redroid container. Both are
-installed by `setup-host.sh`. The helper matches containers by image or name,
-because `cc` runs from a pinned image ID.
+`/dev/input/eventN` (root:input 0660) in each running container named in
+`/etc/redroid/input-containers` (one name per line; `setup-host.sh` creates it
+with `redroid17-r2` and keeps an existing list). The kernel doesn't record which
+container created a uinput device, so mirroring into every container would let
+one device's Computer Control input reach another's screen. To test on another
+container, put its name in the list. Both are installed by `setup-host.sh`.
 
 ## Protected r2 test device (ready; r2 deviations from stock below)
 

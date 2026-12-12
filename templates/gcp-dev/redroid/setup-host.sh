@@ -75,6 +75,8 @@ mv /etc/redroid/android17-init.new /etc/redroid/android17-init
 # Computer Control's uinput devices need /dev/input/eventN inside Android.
 install -m 755 "$script_dir/redroid-input-node" /usr/local/sbin/redroid-input-node
 install -m 644 "$script_dir/99-redroid-input.rules" /etc/udev/rules.d/99-redroid-input.rules
+# Only these containers get the nodes; keep an existing list.
+[ -e /etc/redroid/input-containers ] || printf 'redroid17-r2\n' > /etc/redroid/input-containers
 udevadm control --reload
 # Modern Redroid creates its own binderfs and Binder devices inside each
 # container. Never share Binder devices between Android instances.
