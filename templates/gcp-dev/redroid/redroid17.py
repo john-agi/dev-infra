@@ -27,15 +27,20 @@ DEVICES = {'cc': ('redroid17-cc', 5617, IMAGE_R1), 'r2': ('redroid17-r2', 5619, 
 SLICES = {'cc': 'redroid-fleet-cc.slice', 'r2': 'redroid-fleet-r2.slice'}
 VOLUMES = {'cc': 'redroid17-cc-data', 'r2': 'redroid17-r2-data'}
 LIBUI = {'cc': LIBUI_HASHES, 'r2': LIBUI_HASHES_R2}
-# r2 test-device deviation from stock: tethering APEX rebuilt with
-# netd-getsockopt-netns-r2.patch (skips one netd BPF self test outside the
-# root network namespace). Path in the container -> reviewed SHA-256.
-APEXES = {'cc': {}, 'r2': {'system/apex/com.android.tethering.apex': '46fdcec34be808a57981478534252160e78a00ab4a878a476a24fff003821ac0'}}
+# r2 test-device deviations from stock, rebuilt from the r2 tree. Path in the
+# container -> reviewed SHA-256. The tethering APEX carries
+# netd-getsockopt-netns-r2.patch (skips one netd BPF self test outside the root
+# network namespace); /init (stripped first-stage init) carries
+# init-etc-r2.patch (a tmpfs /etc binds each /system/etc entry, but links
+# *.protolog.pb so ProtoLog's trusted-path check sees /system/etc/).
+REPLACED = {'cc': {}, 'r2': {
+    'system/apex/com.android.tethering.apex': '46fdcec34be808a57981478534252160e78a00ab4a878a476a24fff003821ac0',
+    'init': '8970d5568b785957c850dc815d71c405ea06b1daf6d550a6be60751923ec88f3',
+}}
 # The quarantined original r2 (port 5618) and edge devices stay retired.
 # A provisioned device whose boot is known to fail; start refuses it so a
 # contained failure is not repeated. See docs/redroid-safety.md.
-BLOCKED = {'r2': 'r2 system_server crash-loops: Redroid first-stage init bind-mounts /system/etc on /etc, '
-                 'so r2 ProtoLog rejects /etc/core.protolog.pb; needs an init/framework or image fix'}
+BLOCKED = {}
 
 
 def inspect_device(key):
@@ -91,7 +96,7 @@ def ready(key):
                              f'/{arch}/libui.so'], capture=True, timeout=15).stdout.split()[0]
         if digest != expected:
             raise RuntimeError(f'Android 17 {arch}/libui.so differs from the reviewed compatibility build')
-    for path, expected in APEXES[key].items():
+    for path, expected in REPLACED[key].items():
         digest = fleet.call(['docker', 'exec', container['Id'], '/system/bin/sha256sum', f'/{path}'],
                             capture=True, timeout=15).stdout.split()[0]
         if digest != expected:

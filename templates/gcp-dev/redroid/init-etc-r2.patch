@@ -1,0 +1,35 @@
+diff --git a/init/first_stage_init.cpp b/init/first_stage_init.cpp
+index ed52cde..b030c3e 100644
+--- a/init/first_stage_init.cpp
++++ b/init/first_stage_init.cpp
+@@ -364,7 +364,29 @@ int FirstStageMain(int argc, char** argv) {
+     CHECKCALL(mkdir("/dev/dm-user", 0755));
+     // apexd needs /dev/block for its loop nodes.
+     CHECKCALL(mkdir("/dev/block", 0755));
+-    mount("/system/etc", "/etc", "none", MS_BIND, NULL); // cgroup fix
++    // cgroup fix. Docker's init layer turns the image's /etc -> /system/etc
++    // symlink into a directory, so expose /system/etc's entries at /etc. Bind
++    // each one (ReadFileToString refuses a final symlink), but link ProtoLog
++    // viewer configs: their trusted-path check needs a /system/etc/ realpath.
++    if (mount("tmpfs", "/etc", "tmpfs", MS_NOSUID | MS_NODEV, "mode=0755") == 0) {
++        if (auto dir = std::unique_ptr<DIR, decltype(&closedir)>{opendir("/system/etc"), closedir}) {
++            while (dirent* entry = readdir(dir.get())) {
++                std::string name = entry->d_name;
++                if (name == "." || name == "..") continue;
++                std::string source = "/system/etc/" + name, target = "/etc/" + name;
++                if (entry->d_type == DT_LNK || android::base::EndsWith(name, ".protolog.pb")) {
++                    symlink(source.c_str(), target.c_str());
++                    continue;
++                }
++                if (entry->d_type == DT_DIR) {
++                    mkdir(target.c_str(), 0755);
++                } else {
++                    close(open(target.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC, 0644));
++                }
++                mount(source.c_str(), target.c_str(), nullptr, MS_BIND, nullptr);
++            }
++        }
++    }
+     unshare(CLONE_NEWCGROUP);
+     CHECKCALL(mount("devpts", "/dev/pts", "devpts", 0, NULL));
+ #define MAKE_STR(x) __STRING(x)

@@ -43,7 +43,7 @@ EventHub, which watches `/dev/input`, never sees them. The host udev rule
 installed by `setup-host.sh`. The helper matches containers by image or name,
 because `cc` runs from a pinned image ID.
 
-## Protected r2 device (provisioned, boot blocked)
+## Protected r2 test device (ready; r2 deviations from stock below)
 
 `r2` is `redroid17-r2`, ADB `127.0.0.1:5619`, image r2 (AOSP
 `android-17.0.0_r2`, build `CP4A.261205.010`), new empty volume
@@ -98,8 +98,26 @@ boot 3 was hidden by the mount and has no effect (it remains, inert, in
 provisioning-only fix exists. Options: skip the bind mount when `/etc`
 already resolves to `/system/etc` (init rebuild), extend ProtoLog's trusted
 paths (framework rebuild), or ship an image whose `/etc` is the build's
-symlink. `redroid17 start r2` refuses pending that decision. Every r2 boot
-was contained; the host and `cc` were unaffected.
+symlink. Every r2 boot was contained; the host and `cc` were unaffected.
+
+The image already has `/etc -> /system/etc`; Docker's init layer (hostname,
+hosts, resolv.conf, mtab) replaces it with a directory, so a re-import cannot
+help. r2 test-device deviation from stock: `init-etc-r2.patch` changes only
+Redroid's own first-stage `/etc` "cgroup fix". It mounts a tmpfs on `/etc`,
+bind-mounts each `/system/etc` entry into it (libbase's `ReadFileToString`
+refuses a final symlink), and symlinks only `*.protolog.pb`, whose realpath is
+then under `/system/etc/`. The stripped `ramdisk/init` replaces `/init` via
+`provision17.py --replaced-dir ~/.local/share/redroid17-r2-files`; readiness
+checks its hash. A first attempt that symlinked every entry made logd abort
+(boot 5). Boot 6 (2026-12-12 01:03Z) reached ready in 15 s.
+
+r2 app status (origin/main a7c81a5f): the /data update stays privileged with
+ACCESS_COMPUTER_CONTROL granted, and the ASSISTANT role is held. Computer Control
+sessions do not open. r2's extension (API v5) lacks
+`ComputerControlExtensions.isSessionCreationAvailable(Context, int)`, which
+the SDK reflects on, so it falls back. ComputerControlAppDeviceTest also
+fails earlier: r2's Screen automation settings page closes immediately.
+`/dev/input` mirroring into r2 was not exercised.
 
 For a runner that invokes ADB directly:
 
