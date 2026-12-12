@@ -1,0 +1,22 @@
+diff --git a/bpf/netd/BpfHandler.cpp b/bpf/netd/BpfHandler.cpp
+index 3eb89c5..6066fe0 100644
+--- a/bpf/netd/BpfHandler.cpp
++++ b/bpf/netd/BpfHandler.cpp
+@@ -97,7 +97,16 @@ static void getsockoptTest() {
+ 
+     uint64_t reason = 0xDEADC0DEDEADBEEFuLL; // should be overwritten by getsockopt()
+     socklen_t len = sizeof(reason);
+-    if (getsockopt(sock, SOL_SOCKET, SO_ANDROID_DROP_REASON, &reason, &len) != 0) abort();
++    if (getsockopt(sock, SOL_SOCKET, SO_ANDROID_DROP_REASON, &reason, &len) != 0) {
++        // Redroid: on 5.15+ the getsockopt program defers to the kernel outside
++        // the root network namespace (isnt_root_netns), as in a container. The
++        // kernel lacks this Android option, so the self test cannot pass there.
++        if (errno == ENOPROTOOPT && isAtLeastKernelVersion(5, 15)) {
++            ALOGW("getsockopt hook inactive outside the root netns, skipping its self test");
++            return;
++        }
++        abort();
++    }
+     if (reason != DROP_REASON_NONE) abort();
+ 
+     // This option expects an 8 byte buffer. Passing a smaller buffer (7 bytes)

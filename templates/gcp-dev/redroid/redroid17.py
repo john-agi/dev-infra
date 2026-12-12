@@ -27,11 +27,15 @@ DEVICES = {'cc': ('redroid17-cc', 5617, IMAGE_R1), 'r2': ('redroid17-r2', 5619, 
 SLICES = {'cc': 'redroid-fleet-cc.slice', 'r2': 'redroid-fleet-r2.slice'}
 VOLUMES = {'cc': 'redroid17-cc-data', 'r2': 'redroid17-r2-data'}
 LIBUI = {'cc': LIBUI_HASHES, 'r2': LIBUI_HASHES_R2}
+# r2 test-device deviation from stock: tethering APEX rebuilt with
+# netd-getsockopt-netns-r2.patch (skips one netd BPF self test outside the
+# root network namespace). Path in the container -> reviewed SHA-256.
+APEXES = {'cc': {}, 'r2': {'system/apex/com.android.tethering.apex': '46fdcec34be808a57981478534252160e78a00ab4a878a476a24fff003821ac0'}}
 # The quarantined original r2 (port 5618) and edge devices stay retired.
 # A provisioned device whose boot is known to fail; start refuses it so a
 # contained failure is not repeated. See docs/redroid-safety.md.
-BLOCKED = {'r2': 'r2 netd1shot aborts in a container network namespace (getsockoptTest); '
-                 'it needs a patched tethering APEX before another boot'}
+BLOCKED = {'r2': 'r2 boot 2 (patched tethering APEX) did not reach ready: adb stayed offline; '
+                 'see docs/redroid-safety.md before another boot'}
 
 
 def inspect_device(key):
@@ -87,6 +91,11 @@ def ready(key):
                              f'/{arch}/libui.so'], capture=True, timeout=15).stdout.split()[0]
         if digest != expected:
             raise RuntimeError(f'Android 17 {arch}/libui.so differs from the reviewed compatibility build')
+    for path, expected in APEXES[key].items():
+        digest = fleet.call(['docker', 'exec', container['Id'], '/system/bin/sha256sum', f'/{path}'],
+                            capture=True, timeout=15).stdout.split()[0]
+        if digest != expected:
+            raise RuntimeError(f'/{path} differs from the reviewed r2 build')
     fleet.call(['docker', 'exec', container['Id'], '/guard-init', '--check'], timeout=10)
     sdk = fleet.adb('-s', serial, 'shell', 'getprop', 'ro.build.version.sdk', capture=True).stdout.strip()
     if sdk != '37':

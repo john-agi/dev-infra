@@ -27,6 +27,9 @@ def main():
                              '(default: the source container)')
     parser.add_argument('--libui-dir', type=Path,
                         help='artifacts produced by build-libui17.sh for this image')
+    parser.add_argument('--apex-dir', type=Path,
+                        help="the image tree's product out directory holding rebuilt APEXes "
+                             '(required when the device has reviewed APEX replacements)')
     args = parser.parse_args()
     target, port, image = redroid17.DEVICES[args.device]
     libui_dir = args.libui_dir or Path.home() / ('.local/share/redroid17-libui'
@@ -48,6 +51,13 @@ def main():
         library = libui_dir / arch / 'libui.so'
         if not library.is_file() or hashlib.sha256(library.read_bytes()).hexdigest() != expected:
             parser.error(f'{library} differs from the validated Android 17 compatibility build')
+    apexes = redroid17.APEXES[args.device]
+    if apexes and not args.apex_dir:
+        parser.error(f'{args.device} needs --apex-dir with its reviewed APEX builds')
+    for path, expected in apexes.items():
+        apex = args.apex_dir / path
+        if not apex.is_file() or hashlib.sha256(apex.read_bytes()).hexdigest() != expected:
+            parser.error(f'{apex} differs from the reviewed build')
     fleet.probe_guard(image)
     for unit in ('redroid-fleet.slice', redroid17.SLICES[args.device]):
         fleet.call(['systemctl', 'is-active', '--quiet', unit])
@@ -88,6 +98,8 @@ def main():
         for arch in redroid17.LIBUI[args.device]:
             fleet.call(['docker', 'cp', libui_dir / arch / 'libui.so',
                         f'{target}:/{arch}/libui.so'])
+        for path in apexes:
+            fleet.call(['docker', 'cp', args.apex_dir / path, f'{target}:/{path}'])
     redroid17.inspect_device(args.device)
     print(f'Provisioned {args.device}, left stopped. Run redroid17 start {args.device}, '
           'then validate app-specific behavior.')

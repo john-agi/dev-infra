@@ -67,10 +67,27 @@ SIGSYS); the host and `cc` were unaffected. r2's netd BPF `getsockopt`
 program returns early outside the root network namespace
 (`isnt_root_netns`), so the self-test reads its sentinel back unchanged. r1's
 program has no such check. This is the r2 boot failure from the original
-outage, which the private cgroup roots alone do not fix. `redroid17 start r2`
-refuses until a patched tethering APEX (skipping that self-test outside the
-root netns) is built, reviewed and installed. Host networking is not an
+outage, which the private cgroup roots alone do not fix. Host networking is not an
 acceptable workaround.
+
+r2 test-device deviation from stock: `netd-getsockopt-netns-r2.patch`
+(packages/modules/Connectivity `BpfHandler.cpp`) returns from
+`getsockoptTest()` only when the first `SO_ANDROID_DROP_REASON` read fails
+with `ENOPROTOOPT` on a 5.15+ kernel, i.e. when the netns bypass handed the
+call to a kernel without that option. The rest of netd is unchanged. The
+rebuilt `com.android.tethering.apex` (same key/manifest; SHA-256 pinned in
+`redroid17.py`) is installed by `provision17.py --apex-dir`. Building it on
+the host needed `python` on PATH (a scratch `python -> python3` shim).
+
+Boot 2 (2026-12-12 00:32Z) passed netd, then system_server crash-looped:
+`ProtoLogConfigurationServiceImpl` (new in r2) only trusts viewer configs whose
+canonical path is under `/system/etc/` or `/system_ext/etc/`. The imported
+image has a real `/etc` directory instead of the build's `/etc -> /system/etc`
+symlink, so `/etc/core.protolog.pb` is rejected and the `SecurityException`
+kills system_server. WM Shell's `/system_ext/etc/wmshell.protolog.pb`
+canonicalizes to `/system/system_ext/etc/` and may fail the same check.
+Readiness timed out and the tooling killed r2. `redroid17 start r2` refuses
+again pending a reviewed fix.
 
 For a runner that invokes ADB directly:
 
